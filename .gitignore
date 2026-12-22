@@ -12,3 +12,6 @@ haru-backup*.json
 # Local product brief and generated Next types
 SPEC.md
 next-env.d.ts
+
+# Generated OCR runtime and language assets
+/public/ocr/

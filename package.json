@@ -10,7 +10,9 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
-    "preview": "node scripts/preview.mjs"
+    "preview": "node scripts/preview.mjs",
+    "predev": "node scripts/ocr-assets.mjs",
+    "prebuild": "node scripts/ocr-assets.mjs"
   },
   "type": "module",
   "private": true,
@@ -18,6 +20,8 @@
     "@fontsource-variable/noto-sans-kr": "^5.3.2",
     "@radix-ui/react-slot": "^1.5.4",
     "@tailwindcss/postcss": "^4.3.5",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/kor": "^1.0.0",
     "class-variance-authority": "^0.7.1",
     "dexie": "^4.4.7",
     "lucide-react": "^1.94.0",
@@ -26,6 +30,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
+    "tesseract.js": "^7.0.0",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },

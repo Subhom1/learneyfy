@@ -52,3 +52,7 @@ npm run preview
 If Chromium is already installed, you can set `CHROMIUM_PATH` to its executable instead. The mobile browser tests use Chromium with an iPhone-sized viewport; they do not prove that Safari supports microphone recognition.
 
 Deploy the generated `out/` folder to a static host over HTTPS at its origin root. Keep directory index handling and trailing slashes enabled. Open it once online before using offline. On iPhone, use Safari's **Share → Add to Home Screen** where supported. iPhone access from another machine requires a reachable URL, not that machine's `localhost`.
+
+### Import a screenshot or photo
+
+Open **My Notes** and paste a screenshot into the same box as text, drag a file onto the import panel, or choose **Upload image or text**. Korean and English text recognition runs in your browser using assets served by Learneyfy. Neither the image nor the notes are sent to a recognition service. Check the editable transcription and draft lesson groups before confirming. Unstructured bilingual material is grouped by recognizable topics. Text that cannot be confidently paired with a meaning is left for review; missing translations are not invented. PNG, JPEG, WebP, BMP and GIF images up to 12 MB are accepted.

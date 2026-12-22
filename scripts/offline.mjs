@@ -1,7 +1,7 @@
 import {readdir,readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 const files=await readdir('out',{recursive:true,withFileTypes:true});
-const urls=files.filter(f=>f.isFile()&&!f.name.endsWith('.map')&&!f.name.endsWith('.html')).map(f=>'/'+f.parentPath.replace(/^out\/?/,'')+(f.parentPath==='out'?'':'/')+f.name).filter(u=>u!=='/sw.js');
+const urls=files.filter(f=>f.isFile()&&!f.name.endsWith('.map')&&!f.name.endsWith('.html')).map(f=>'/'+f.parentPath.replace(/^out\/?/,'')+(f.parentPath==='out'?'':'/')+f.name).filter(u=>u!=='/sw.js'&&!u.startsWith('/ocr/'));
 const routes=['/','/learn/','/practice/','/speaking/','/review/','/notes/','/progress/','/settings/'];
 const hash=createHash('sha256');for(const url of [...urls,...routes].sort())hash.update(await readFile('out'+(url.endsWith('/')?url+'index.html':url)));
 const cache='haru-'+hash.digest('hex').slice(0,12);
