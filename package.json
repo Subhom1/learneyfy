@@ -1,0 +1,47 @@
+{
+  "name": "learneyfy",
+  "version": "1.0.0",
+  "description": "Local-first Korean learning app",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "next dev",
+    "build": "next build && node scripts/offline.mjs",
+    "start": "node scripts/preview.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test",
+    "preview": "node scripts/preview.mjs"
+  },
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@fontsource-variable/noto-sans-kr": "^5.3.2",
+    "@radix-ui/react-slot": "^1.5.4",
+    "@tailwindcss/postcss": "^4.3.5",
+    "class-variance-authority": "^0.7.1",
+    "dexie": "^4.4.7",
+    "lucide-react": "^1.94.0",
+    "motion": "^15.0.3",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^31.3.0",
+    "serve-handler": "^6.1.8",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,28 @@
+import {z} from 'zod';
+export const kinds=['vocabulary','sentence','question','grammar'] as const;
+export type Kind=typeof kinds[number];
+export const draftSchema=z.object({type:z.enum(kinds),korean:z.string().trim().min(1),romanization:z.string(),english:z.string().trim().min(1),chapter:z.string().trim().min(1),explanation:z.string(),alternatives:z.array(z.string()),excerpt:z.string(),blank:z.string().optional(),options:z.array(z.string()).optional(),answer:z.string().optional()});
+export type Draft=z.infer<typeof draftSchema>;
+export const itemSchema=draftSchema.extend({id:z.string(),noteId:z.string(),bookmarked:z.boolean()});
+export type Item=z.infer<typeof itemSchema>;
+const progressSchema=z.object({itemId:z.string(),attempts:z.number().int().nonnegative(),correct:z.number().int().nonnegative(),level:z.number().int().min(0).max(4),run:z.number().int().nonnegative(),due:z.number(),last:z.number(),interval:z.number().nonnegative()});
+export type Progress=z.infer<typeof progressSchema>;
+export const modes=['Flashcards','Korean → English','English → Korean','Sentence builder','Writing','Listening','Speaking','Matching','Grammar','Conversation','Mixed'] as const;
+export type Mode=typeof modes[number];
+export const settingsSchema=z.object({goal:z.union([z.literal(5),z.literal(10),z.literal(15),z.literal(30)]),rate:z.number().min(.5).max(1.5),voice:z.string(),roman:z.boolean(),theme:z.enum(['system','light','dark']),motion:z.boolean(),sound:z.boolean(),difficulty:z.enum(['Beginner','Intermediate','Challenge'])});
+export const defaults:z.infer<typeof settingsSchema>={goal:10,rate:1,voice:'',roman:true,theme:'system',motion:true,sound:false,difficulty:'Beginner'};
+export const backupSchema=z.object({version:z.literal(1),items:z.array(itemSchema),notes:z.array(z.object({id:z.string(),title:z.string(),date:z.string(),raw:z.string(),warnings:z.array(z.string())})),chapters:z.array(z.object({title:z.string(),ko:z.string(),icon:z.string(),description:z.string().optional()})),lessons:z.array(z.object({id:z.string(),chapter:z.string(),title:z.string(),date:z.string(),noteId:z.string(),itemIds:z.array(z.string())})),progress:z.array(progressSchema),sessions:z.array(z.object({id:z.string(),mode:z.enum(modes),at:z.number(),seconds:z.number().nonnegative(),answers:z.array(z.object({itemId:z.string(),ok:z.boolean(),xp:z.number().nonnegative(),score:z.number().min(0).max(100).optional(),mode:z.enum(modes).optional()}))})),settings:settingsSchema});
+export type Data=z.infer<typeof backupSchema>;
+export type Answer=Data['sessions'][number]['answers'][number];
+export type Rating='Again'|'Hard'|'Good'|'Easy';
+export const clean=(s:string)=>s.normalize('NFC').trim().toLowerCase().replace(/[\p{P}\p{Z}\s]/gu,'');
+export const itemKey=(i:Draft)=>[i.type,clean(i.korean),clean(i.english)].join(':');
+export const matches=(a:string,i:Draft)=>[i.korean,...i.alternatives].some(x=>clean(a)===clean(x));
+export function speechScore(a:string,b:string){const x=Array.from(clean(a)),y=Array.from(clean(b));if(!x.length||!y.length)return x.length||y.length?0:100;let row=Array.from({length:y.length+1},(_,i)=>i);for(let i=0;i<x.length;i++){const next=[i+1];for(let j=0;j<y.length;j++)next.push(Math.min(next[j]+1,row[j+1]+1,row[j]+Number(x[i]!==y[j])));row=next;}return Math.round(100*(1-row[y.length]/Math.max(x.length,y.length)));}
+export function shuffle<T>(list:readonly T[],random=Math.random){const a=[...list];for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+export function scoreReview(itemId:string,p:Progress|undefined,r:Rating,now=Date.now()):Progress{const ok=r!=='Again';const attempts=(p?.attempts??0)+1,correct=(p?.correct??0)+Number(ok),run=ok?(p?.run??0)+1:0;const earlierDay=!p||day(p.last)!==day(now);const steps=[1,3,7,14,30];const level=ok?Math.min(4,(p?.level??0)+Number(earlierDay&&r!=='Hard')):Math.max(0,(p?.level??0)-1);const interval=ok?(r==='Hard'?1:steps[Math.min(4,Math.max(0,level-1)+Number(r==='Easy'))]):0;return{itemId,attempts,correct,run,level,interval,last:now,due:now+(interval?interval*86400000:600000)};}
+export function reviewQueue(items:Item[],progress:Progress[],now=Date.now(),weak=false){const map=new Map(progress.map(p=>[p.itemId,p]));const weight=(i:Item)=>{const p=map.get(i.id);if(!p)return -100;return (p.due<=now?100:0)+(p.attempts-p.correct)*10+(4-p.level)*2+Math.min(8,(now-p.last)/86400000);};return items.filter(i=>{const p=map.get(i.id);return weak?!!p&&p.attempts>p.correct:!p||p.due<=now||p.attempts>p.correct;}).sort((a,b)=>weight(b)-weight(a));}
+export const xpFor=(ok:boolean)=>ok?10:2;
+export const day=(n:number)=>{const d=new Date(n);return [d.getFullYear(),d.getMonth()+1,d.getDate()].join('-');};
+export function streaks(sessions:Data['sessions'],now=Date.now()){const all=new Set(sessions.map(s=>day(s.at)));const move=(n:number,k:number)=>{const d=new Date(n);d.setDate(d.getDate()+k);return +d;};const count=(n:number)=>{let i=0;while(all.has(day(move(n,-i))))i++;return i;};return{current:count(all.has(day(now))?now:move(now,-1)),longest:Math.max(0,...sessions.map(s=>count(s.at)))};}
+export function choices(item:Item,items:Item[],key:'korean'|'english'|'romanization'){const answer=item[key];const neighbors=shuffle(items.filter(i=>i.chapter===item.chapter));const rest=shuffle(items);const other=key==='korean'?'english':'korean';const seen=new Set([clean(answer)]);const valid=[...neighbors,...rest].flatMap(i=>{const x=i[key],normalized=clean(x);if(!normalized||seen.has(normalized)||clean(i[other])===clean(item[other]))return [];seen.add(normalized);return[x];});return shuffle([answer,...valid.slice(0,3)]);}
