@@ -1,5 +1,7 @@
 'use client';
 
+import recordings from './recordings.json';
+
 type Voice = Pick<SpeechSynthesisVoice, 'lang' | 'name' | 'voiceURI' | 'localService'>;
 
 function quality(voice: Voice) {
@@ -14,9 +16,7 @@ function quality(voice: Voice) {
 
 export function selectKoreanVoice<T extends Voice>(voices: T[], online: boolean): T | undefined {
   // Prefer on-device speech for personal notes, regardless of browser list order.
-  const korean = voices.filter(
-    (v) => /^ko(?:[-_]|$)/i.test(v.lang) && (online || v.localService),
-  );
+  const korean = voices.filter((v) => /^ko(?:[-_]|$)/i.test(v.lang) && (online || v.localService));
   return korean.sort(
     (a, b) => Number(b.localService) - Number(a.localService) || quality(b) - quality(a),
   )[0];
@@ -42,50 +42,57 @@ export function speak(korean: string, onError: (text: string) => void): string {
   return '';
 }
 
-import recordings from './recordings.json';
-
-const recorded: Record<string,string> = recordings;
-let narration:Promise<Record<string,string>> | undefined;
-export function loadNarration(){
-  return narration ??= fetch('/narration.json').then(response=>{
-    if(!response.ok) throw new Error('Audio unavailable');
-    return response.json();
-  }).catch(()=>{ narration=undefined; return {}; });
+const recorded: Record<string, string> = recordings;
+let narration: Promise<Record<string, string>> | undefined;
+export function loadNarration(): Promise<Record<string, string>> {
+  return (narration ??= fetch('/narration.json')
+    .then((response) => {
+      if (!response.ok) throw new Error('Audio unavailable');
+      return response.json();
+    })
+    .catch(() => {
+      narration = undefined;
+      return {};
+    }));
 }
 
-let sound:HTMLAudioElement | undefined;
-let request=0;
+let sound: HTMLAudioElement | undefined;
+let request = 0;
 
-export function stopSpeech(){
+export function stopSpeech() {
   request++;
   sound?.pause();
   window.speechSynthesis?.cancel();
 }
 
-export type Source = 'Recording'|'AI voice'|'Device voice';
+export type Source = 'Recording' | 'AI voice' | 'Device voice';
 
-export async function playKorean(text:string, report:(source:Source)=>void, onError:(message:string)=>void) {
+export async function playKorean(
+  text: string,
+  report: (source: Source) => void,
+  onError: (message: string) => void,
+) {
   stopSpeech();
-  const ticket=request;
+  const ticket = request;
   onError('');
-  const key=text.trim().normalize('NFC');
-  const recordingKey=key.replace(/[.!]+$/,'');
-  const human=Object.hasOwn(recorded,recordingKey)?recorded[recordingKey]:undefined;
-  const clips=human?undefined:await loadNarration();
-  if(request!==ticket)return;
-  const generated=clips&&Object.hasOwn(clips,key)?clips[key]:undefined;
-  if(human || generated){
-    try{
+  const key = text.trim().normalize('NFC');
+  const recordingKey = key.replace(/[.!]+$/, '');
+  const human = Object.hasOwn(recorded, recordingKey) ? recorded[recordingKey] : undefined;
+  const clips = human ? undefined : await loadNarration();
+  if (request !== ticket) return;
+  const generated = clips && Object.hasOwn(clips, key) ? clips[key] : undefined;
+  if (human || generated) {
+    try {
       sound ??= new Audio();
-      sound.src=human??'data:audio/mpeg;base64,'+generated;
-      report(human?'Recording':'AI voice');
+      sound.src = human ?? 'data:audio/mpeg;base64,' + generated;
       await sound.play();
+      if (request === ticket) report(human ? 'Recording' : 'AI voice');
       return;
     } catch {
-      if(request!==ticket)return;
+      if (request !== ticket) return;
     }
   }
   report('Device voice');
-  const error=speak(key,onError);
-  if(error)onError(error);
+  const error = speak(key, onError);
+  if (error) onError(error);
 }

@@ -18,3 +18,4 @@ class-lessons.txt
 
 # Private local narration, generated from class-lessons.txt
 class-audio.json
+.venv/

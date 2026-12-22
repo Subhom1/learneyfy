@@ -1,5 +1,12 @@
 import {
   BookOpen,
+  CookingPot,
+  PartyPopper,
+  MapPin,
+  MessagesSquare,
+  Puzzle,
+  Zap,
+  CircleHelp,
   BriefcaseBusiness,
   CalendarDays,
   CloudSun,
@@ -165,6 +172,13 @@ const colors: Record<string, string> = {
   Feelings: '#ffe1e8',
 };
 const symbols: Record<string, LucideIcon> = {
+  Cooking: CookingPot,
+  Celebrations: PartyPopper,
+  Communication: MessagesSquare,
+  'Names & places': MapPin,
+  Verbs: Zap,
+  Grammar: Puzzle,
+  'Question words': CircleHelp,
   Animals: PawPrint,
   Weather: CloudSun,
   School: GraduationCap,

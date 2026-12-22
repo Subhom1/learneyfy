@@ -10,18 +10,20 @@ import {
   Layers,
   Play,
   Plus,
-  LayoutGrid, List, MoonStar,
+  LayoutGrid,
+  List,
+  MoonStar,
   X,
 } from 'lucide-react';
-import { itemKey, type Item } from '@/lib/model';
+import { clean, itemKey, type Item } from '@/lib/model';
 import { useStudy } from '@/lib/storage';
 import { withWorkbook } from '@/lib/workbook';
-import { loadNarration,stopSpeech } from '@/lib/speech';
+import { loadNarration, stopSpeech } from '@/lib/speech';
 import { reviewCards } from '@/lib/review';
 import { Review } from './review';
 import { CheatSheet } from './cheat-sheet';
 import { AudioButton } from './audio';
-import { pronunciation, topicInfo } from '@/lib/topics';
+import { meaning, pronunciation, topicInfo } from '@/lib/topics';
 import { Flag, TopicArt } from './art';
 import { Notes } from './notes';
 
@@ -63,7 +65,7 @@ function Entry({ item, onError }: { item: Item; onError: (message: string) => vo
         <AudioButton key={item.id} word={item.korean} onError={onError} />
         <strong lang="ko">{item.korean}</strong>
         <span className="roman">{pronunciation(item)}</span>
-        <span className="meaning">{item.english}</span>
+        <span className="meaning">{meaning(item)}</span>
       </div>
       {item.explanation && item.explanation !== item.english && (
         <p className="lesson-note">{item.explanation}</p>
@@ -76,20 +78,22 @@ function TopicRow({
   topic,
   open,
   toggle,
-  start,review,
+  start,
+  review,
 }: {
   topic: Topic;
   open: boolean;
   toggle: () => void;
-  start: () => void;review:()=>void;
+  start: () => void;
+  review: () => void;
 }) {
   const id = useId();
-  const [list,setList]=useState(false);
-  function chooseList(value:boolean){
+  const [list, setList] = useState(false);
+  function chooseList(value: boolean) {
     stopSpeech();
     setError('');
     setList(value);
-    findTopic(topic.chapter)?.scrollIntoView({block:'start'});
+    findTopic(topic.chapter)?.scrollIntoView({ block: 'start' });
   }
   const [error, setError] = useState('');
   return (
@@ -107,7 +111,8 @@ function TopicRow({
               aria-controls={id}
               onClick={() => {
                 setError('');
-                setList(false);toggle();
+                setList(false);
+                toggle();
               }}
             >
               <TopicArt name={topic.label} />
@@ -125,13 +130,24 @@ function TopicRow({
             Learn
           </button>
         </div>
-        {open&&<div className="sheet-tools">
-          <div className="switch">
-            <button aria-pressed={!list} onClick={()=>chooseList(false)}><LayoutGrid size={17}/>Cheat sheet</button>
-            <button aria-pressed={list} onClick={()=>chooseList(true)}><List size={17}/>List</button>
+        {open && (
+          <div className="sheet-tools">
+            <div className="switch">
+              <button aria-pressed={!list} onClick={() => chooseList(false)}>
+                <LayoutGrid size={17} />
+                Cheat sheet
+              </button>
+              <button aria-pressed={list} onClick={() => chooseList(true)}>
+                <List size={17} />
+                List
+              </button>
+            </div>
+            <button className="quick" onClick={review}>
+              <MoonStar size={17} />
+              Review {Math.min(5, new Set(topic.items.map((i) => clean(i.korean))).size)}
+            </button>
           </div>
-          <button className="quick" onClick={review}><MoonStar size={17}/>Review {Math.min(5,new Set(topic.items.map(i=>i.korean)).size)}</button>
-        </div>}
+        )}
         {open && error && (
           <p role="status" className="notice">
             {error}
@@ -139,7 +155,7 @@ function TopicRow({
         )}
       </div>
       <div id={id} hidden={!open}>
-        {open && !list && <CheatSheet items={topic.items} label={topic.label} onError={setError}/>}
+        {open && !list && <CheatSheet items={topic.items} label={topic.label} onError={setError} />}
         {open && list && (
           <div className="entries">
             {topic.items.map((item) => (
@@ -254,9 +270,9 @@ export function Haru({ workbook }: { workbook: string }) {
     return () => clearTimeout(timer);
   }, [added]);
   const close = () => setModal(null);
-  function review(items:Item[]){
+  function review(items: Item[]) {
     stopSpeech();
-    setModal(reviewCards(items,data.progress,Date.now()));
+    setModal(reviewCards(items, data.progress, Date.now()));
   }
   return (
     <>
@@ -267,7 +283,14 @@ export function Haru({ workbook }: { workbook: string }) {
             <Flag />
             <span>Korean</span>
           </div>
-          <button className="primary raised add" onClick={() => {stopSpeech();setModal('add')}} disabled={!ready}>
+          <button
+            className="primary raised add"
+            onClick={() => {
+              stopSpeech();
+              setModal('add');
+            }}
+            disabled={!ready}
+          >
             <Plus size={21} strokeWidth={3} />
             Add notes
           </button>
@@ -287,8 +310,16 @@ export function Haru({ workbook }: { workbook: string }) {
               {topics.reduce((total, topic) => total + topic.items.length, 0)} words &amp; phrases
             </span>
           </p>
-          {topics.length>0&&<button className="bedtime" onClick={()=>review(topics.flatMap(t=>t.items))} disabled={!ready}>
-            <MoonStar size={18}/>Bedtime review</button>}
+          {topics.length > 0 && (
+            <button
+              className="bedtime"
+              onClick={() => review(topics.flatMap((t) => t.items))}
+              disabled={!ready}
+            >
+              <MoonStar size={18} />
+              Bedtime review
+            </button>
+          )}
         </div>
         {error && (
           <p role="alert" className="notice">
@@ -311,14 +342,21 @@ export function Haru({ workbook }: { workbook: string }) {
                 const el = findTopic(topic.chapter);
                 if (!el) return;
                 const top = el.getBoundingClientRect().top;
-                if (top < 0 || opening)
-                  el.scrollIntoView({ block: 'start' });
+                if (top < 0 || opening) el.scrollIntoView({ block: 'start' });
               });
             }}
-            start={() => {stopSpeech();setModal(topic)}} review={()=>review(topic.items)}
+            start={() => {
+              stopSpeech();
+              setModal(topic);
+            }}
+            review={() => review(topic.items)}
           />
         ))}
-        <footer><a href="/credits.html" target="_blank" rel="noreferrer">Audio &amp; illustration credits</a></footer>
+        <footer>
+          <a href="/credits.html" target="_blank" rel="noreferrer">
+            Audio &amp; illustration credits
+          </a>
+        </footer>
         {added && (
           <div role="status" className="toast">
             <Check size={18} />
@@ -335,7 +373,9 @@ export function Haru({ workbook }: { workbook: string }) {
                 setAdded(chapter);
               }}
             />
-          ) : Array.isArray(modal)?<Review cards={modal} close={close}/>: (
+          ) : Array.isArray(modal) ? (
+            <Review cards={modal} close={close} />
+          ) : (
             <Learn topic={modal} close={close} />
           )}
         </Modal>

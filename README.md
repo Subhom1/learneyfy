@@ -1,6 +1,6 @@
 # Haru · 하루
 
-A single-page Korean notebook for class materials. Open a topic to read the Korean, pronunciation, and English together. Choose **Learn** to go through the whole topic with **Next** and **Finish**. The speaker uses a Korean voice from your browser or device when available.
+A single-page Korean notebook for class materials. Open a topic to read the Korean, pronunciation, and English together. Choose **Learn** to go through the whole topic with **Next** and **Finish**. Tap a speaker to hear a recorded, generated or device pronunciation.
 
 ## Add homework
 
@@ -28,6 +28,27 @@ Lessons stay in IndexedDB for the current browser, device and site address. Clea
 The local development app loads the numbered bilingual workbook in `class-lessons.txt` when present. It replaces the example material, keeps your own additions and preserves repeated examples under their original chapters. The file is ignored by Git. Anyone with access to the development site can read its content.
 
 Use `npm run build:personal` for a private offline export. This **includes your class notes in the generated site**. Keep that export private. Run `npm run build` for a shareable site with sample lessons. Both builds write to `out/`. You can also paste the workbook through **Add notes** on another device.
+
+## Short practice
+
+Open a topic to see its illustrated **Cheat sheet** or switch to **List**. Tap any tile to hear it. The Family table compares what male and female speakers call older siblings. A recording demonstrates pronunciation and may be read by any narrator.
+
+Choose **Bedtime review** for five cards from across the notebook or **Review** inside a topic for up to five from that topic. Try the Korean before revealing the answer. **Again** gives one extra attempt at the end and prioritizes the item next session. **Got it** schedules it for 1, 3, 7, then 14 days. Short decks reuse upcoming cards when there is nothing new or due. The schedule stays in this browser.
+
+## Pronunciation and illustrations
+
+**Recording** plays a human reading from Wikimedia Commons. **AI voice** plays a locally generated Supertonic 3 clip. New text with neither clip uses the best available Korean **Device voice**, which may require connectivity. Source links and licenses are in [credits](public/credits.html). To regenerate the offline Twemoji sprite after editing the picture cues, run `node scripts/pictures.mjs`.
+
+To prepare private narration after updating `class-lessons.txt`, run the following from the project with Node 24 and Python 3.11. The first run downloads the model. Inference runs locally. Existing clips are reused.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install supertonic==1.3.1 lameenc numpy
+node scripts/voice-lines.mjs | .venv/bin/python scripts/narrate.py
+npm run build:personal
+```
+
+The generated `class-audio.json` contains private text and voice clips. Keep it alongside the workbook and out of Git. The normal shareable build uses only public sample narration. Pasting notes in the app does not run this generator.
 
 ## Development
 

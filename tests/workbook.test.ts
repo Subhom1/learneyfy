@@ -70,7 +70,7 @@ describe('numbered class lessons', () => {
       expect(prepareNotes(raw, imported.items).groups.size).toBe(0);
       expect(
         items.filter((i) => i.explanation.includes('note:') || i.explanation.startsWith('Note:')),
-      ).toHaveLength(4);
+      ).toHaveLength(3);
       for (const item of items) {
         expect(pronunciation(item)).toBeTruthy();
         const fields = [

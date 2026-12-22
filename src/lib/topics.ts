@@ -204,3 +204,14 @@ export function inferTopic(korean: string, english: string) {
 export function pronunciation(item: Pick<Draft, 'romanization' | 'korean'>) {
   return item.romanization.trim() || romanize(item.korean);
 }
+
+// Some first-person examples leave the speaker implicit in English.
+export function meaning(item: Pick<Draft, 'korean' | 'english'>) {
+  if (/^I have /i.test(item.english) && !/speaker/i.test(item.english)) {
+    if (/(?:^| )(?:형|누나)(?:[이가을를]| |$)/.test(item.korean))
+      return item.english + ' (Male speaker)';
+    if (/(?:^| )(?:오빠|언니)(?:[이가을를]| |$)/.test(item.korean))
+      return item.english + ' (Female speaker)';
+  }
+  return item.english;
+}

@@ -11,6 +11,7 @@ test('browse topics, read a full lesson and finish back at the list', async ({ p
   await family.click();
   await expect(family).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText('Eom-ma', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'List', exact: true }).click();
   const entries = await page.locator('.entries .entry').evaluateAll((rows) =>
     rows.map((row) =>
       Array.from(row.children)
@@ -92,6 +93,7 @@ test('long text, touch targets and narrow displays', async ({ page }) => {
       ),
     );
   await page.getByRole('button', { name: /^Daily life/ }).click();
+  await page.getByRole('button', { name: 'List', exact: true }).click();
   await expect(page.locator('.entries .phrase').first()).toBeVisible();
   const second = await page.locator('.entries .meaning').nth(1).innerText();
   expect(await fits()).toBe(true);
@@ -107,4 +109,62 @@ test('long text, touch targets and narrow displays', async ({ page }) => {
     expect(label!.x + label!.width).toBeLessThan(button!.x);
   }
   expect(await fits()).toBe(true);
+});
+
+test('each topic has a complete illustrated sheet, including a playable sibling comparison', async ({
+  page,
+}) => {
+  const topics = page.locator('.topic');
+  for (const topic of await topics.all()) {
+    await topic.locator('.toggle').click();
+    const expected = parseInt(await topic.locator('.topic-title small').innerText());
+    await expect(topic.locator('.tile')).toHaveCount(expected);
+    for (const selector of ['.picture', 'strong[lang=ko]', '.roman', '.meaning']) {
+      await expect(topic.locator('.tile ' + selector)).toHaveCount(expected);
+    }
+    expect(await topic.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await topic.locator('.toggle').click();
+  }
+  await page.getByRole('button', { name: /^Family/ }).click();
+  const table = page.getByRole('table', { name: 'Older siblings by speaker' });
+  await expect(table.getByRole('columnheader')).toHaveText(['Male speaker', 'Female speaker']);
+  await expect(table.locator('tbody strong')).toHaveText(['형', '오빠', '누나', '언니']);
+  await table.getByRole('button', { name: /형/ }).click();
+  await expect(table.getByRole('status')).toHaveText('Recording');
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await expect(table).toBeHidden();
+  await page.getByRole('button', { name: 'Cheat sheet' }).click();
+  await expect(table).toBeVisible();
+});
+
+test('bedtime review hides answers and revisits a miss once, then remembers it', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Bedtime review' }).click();
+  const dialog = page.getByRole('dialog');
+  const reveal = dialog.getByRole('button', { name: 'Show answer' });
+  const answer = dialog.locator('.answer strong');
+  let first = '';
+  for (let i = 0; i < 5; i++) {
+    await expect(answer).toHaveCount(0);
+    await reveal.click();
+    await expect(answer).toBeVisible();
+    if (!i) first = await answer.innerText();
+    await dialog.getByRole('button', { name: i ? 'Got it' : 'Again' }).click();
+  }
+  await expect(dialog).toContainText('Retry 1 / 1');
+  await reveal.click();
+  await expect(answer).toHaveText(first);
+  await dialog.getByRole('button', { name: 'Continue' }).click();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Bedtime review' }).click();
+  await reveal.click();
+  await expect(answer).toHaveText(first);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('button', { expanded: true })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Transportation/ }).click();
+  await page.getByRole('button', { name: 'Review 5' }).click();
+  await reveal.click();
+  expect(await page.locator('.tile strong').allTextContents()).toContain(await answer.innerText());
 });
