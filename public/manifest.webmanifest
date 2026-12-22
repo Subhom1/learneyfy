@@ -1,1 +1,31 @@
-{"id":"/","name":"Haru Korean | 하루","short_name":"Haru Korean","description":"Personal Korean lessons, practice and review.","start_url":"/","scope":"/","display":"standalone","background_color":"#f7f7ef","theme_color":"#284c38","icons":[{"src":"/haru-192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"/haru-512.png","sizes":"512x512","type":"image/png","purpose":"any"},{"src":"/haru.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}
+{
+  "id": "/",
+  "name": "Haru Korean | 하루",
+  "short_name": "Haru",
+  "description": "My Korean lessons",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/haru-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/haru-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/haru.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

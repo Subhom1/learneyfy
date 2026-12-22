@@ -13,5 +13,8 @@ haru-backup*.json
 SPEC.md
 next-env.d.ts
 
-# Generated OCR runtime and language assets
-/public/ocr/
+# Local lessons supplied for the personal notebook
+class-lessons.txt
+
+# Private local narration, generated from class-lessons.txt
+class-audio.json

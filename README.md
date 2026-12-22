@@ -1,43 +1,46 @@
-# Haru Korean · 하루
+# Haru · 하루
 
-A local-first Next.js study app. Paste your own Korean lesson notes and turn them into chapters, flashcards and practice. No account or API key is required.
+A single-page Korean notebook for class materials. Open a topic to read the Korean, pronunciation, and English together. Choose **Learn** to go through the whole topic with **Next** and **Finish**. The speaker uses a Korean voice from your browser or device when available.
 
-## Run locally
+## Add homework
 
-Requires Node.js 22+ (tested with Node.js 24) and npm.
+Select **+ Add notes**, paste your text, then check the suggested topics and select **Add to lessons**.
+
+```text
+Family
+삼촌 — Sam-chon — Uncle
+이모 — Aunt
+
+Weather
+비 — Rain
+눈 — Nun — Snow
+```
+
+- Headings, including numbered bilingual tutor chapters, keep a group together. Without headings, Haru uses vocabulary clues to suggest topics. If no topic matches, it suggests a new name from the first unmatched meaning.
+- Edit a suggested topic name before saving to use another existing topic or create a new one.
+- Pronunciation is optional. Haru displays your supplied spelling when provided, otherwise it generates a romanization locally with es-hangul.
+- Repeated Korean and English pairs are skipped. Check the skipped lines for missing English meanings before saving.
+
+Lessons stay in IndexedDB for the current browser, device and site address. Clearing site data clears your saved homework. Keep your original notes. No account or automatic sync is required.
+
+## Personal class notebook
+
+The local development app loads the numbered bilingual workbook in `class-lessons.txt` when present. It replaces the example material, keeps your own additions and preserves repeated examples under their original chapters. The file is ignored by Git. Anyone with access to the development site can read its content.
+
+Use `npm run build:personal` for a private offline export. This **includes your class notes in the generated site**. Keep that export private. Run `npm run build` for a shareable site with sample lessons. Both builds write to `out/`. You can also paste the workbook through **Add notes** on another device.
+
+## Development
+
+Use Node.js 24 and npm.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). A starter curriculum is included. To use the full tutor notes, place `initial-korean-notes.txt` next to `package.json`, then open **My Notes → Preview supplied curriculum → Confirm import**. You can also paste or upload the file directly in My Notes. Preview highlights duplicates and lines needing review. Nothing is imported until you confirm.
+Open [localhost:3000](http://localhost:3000).
 
-The file is intentionally ignored by Git. It is not embedded in production builds by default. Import it separately on your phone or transfer a JSON backup. To include it in a **private** static build only, set `HARU_INCLUDE_LOCAL_NOTES=1` before building. That setting exposes the source text to anyone who can access that build, so don't use it for an unrestricted site.
-
-## What’s in the app
-
-- Import numbered bilingual chapters, Markdown headings, plain-text sections, bullets, vocabulary lines and multi-line entries. Preserve the source and edit parsed results before saving.
-- Study by chapter or build a custom session: flashcards, quizzes, sentence tiles, writing, listening, speaking, matching, guided conversation and reviewed grammar questions.
-- Review items using a local spaced-repetition schedule. Track real XP, streaks, accuracy, study time, mastery and transcript-match scores.
-- Review or edit the learning library, bookmark entries, move items, and export notes, CSV flashcards, or a full JSON backup. Preview and merge or replace a backup.
-- Use the responsive app in light, dark or system mode. The production PWA supports offline core study after the first complete load.
-
-## Speech and privacy
-
-Haru uses the browser Web Speech API and selects only voices labeled Korean. Install/enable a Korean voice on your device if none is available. Voice availability and speech recognition depend on the browser and OS. Recognition works only in a supported secure context; it may send audio to the browser provider. Haru doesn't store microphone recordings. **Speech Match Score** is text similarity, not pronunciation or accent accuracy. Type your answer or use listening practice if recognition is unavailable. Guided conversation model answers are examples, not exhaustive grading.
-
-Learning data is stored per origin, browser and device in IndexedDB. An installed website follows the browser/platform's storage behavior. Haru does not sync across devices and network-dependent voice recognition is not promised offline.
-
-## Structure
-
-- `src/app`: App Router pages, metadata, responsive styles.
-- `src/features`: dashboard, note ingest, learning library, practice and analytics.
-- `src/lib`: validation, parser, review scheduling, scoring, speech provider and Dexie persistence.
-- `tests`: unit and browser tests.
-- Optional Supabase sync, AI-assisted extraction/role-play and Azure pronunciation assessment are not enabled.
-
-## Verify and deploy
+## Checks
 
 ```sh
 npm run lint
@@ -49,10 +52,6 @@ npm run build
 npm run preview
 ```
 
-If Chromium is already installed, you can set `CHROMIUM_PATH` to its executable instead. The mobile browser tests use Chromium with an iPhone-sized viewport; they do not prove that Safari supports microphone recognition.
+Set CHROMIUM_PATH to an installed Chrome executable to use that instead. The browser tests cover phone, tablet and desktop layouts in Chromium.
 
-Deploy the generated `out/` folder to a static host over HTTPS at its origin root. Keep directory index handling and trailing slashes enabled. Open it once online before using offline. On iPhone, use Safari's **Share → Add to Home Screen** where supported. iPhone access from another machine requires a reachable URL, not that machine's `localhost`.
-
-### Import a screenshot or photo
-
-Open **My Notes** and paste a screenshot into the same box as text, drag a file onto the import panel, or choose **Upload image or text**. Korean and English text recognition runs in your browser using assets served by Learneyfy. Neither the image nor the notes are sent to a recognition service. Check the editable transcription and draft lesson groups before confirming. Unstructured bilingual material is grouped by recognizable topics. Text that cannot be confidently paired with a meaning is left for review; missing translations are not invented. PNG, JPEG, WebP, BMP and GIF images up to 12 MB are accepted.
+Deploy the generated out/ folder at the root of an HTTPS site. The production service worker caches the app after the first complete online load.

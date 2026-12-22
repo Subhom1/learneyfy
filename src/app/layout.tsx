@@ -1,6 +1,28 @@
-import type {Metadata,Viewport} from 'next';
-import './globals.css';
+import type { Metadata, Viewport } from 'next';
+import '@fontsource-variable/nunito';
 import '@fontsource-variable/noto-sans-kr';
-export const metadata:Metadata={title:'Haru Korean | 하루',description:'A little Korean, every day. Turn your lessons into personal practice.',applicationName:'Haru Korean',manifest:'/manifest.webmanifest',appleWebApp:{capable:true,statusBarStyle:'default',title:'Haru Korean'},icons:{icon:'/haru.svg',apple:'/apple-touch-icon.png'}};
-export const viewport:Viewport={width:'device-width',initialScale:1,viewportFit:'cover',themeColor:'#e9eee4'};
-export default function Layout({children}:{children:React.ReactNode}){return <html lang="en" suppressHydrationWarning><body>{children}</body></html>;}
+import './globals.css';
+
+export const metadata: Metadata = {
+  title: 'Haru | My Korean lessons',
+  description: 'Organize your Korean class notes and learn one word or phrase at a time.',
+  applicationName: 'Haru',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: { capable: true, statusBarStyle: 'default', title: 'Haru' },
+  icons: { icon: '/haru.svg', apple: '/apple-touch-icon.png' },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#ffffff',
+};
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
+}

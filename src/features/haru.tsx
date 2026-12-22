@@ -1,83 +1,345 @@
 'use client';
-import Link from 'next/link';
-import {useEffect,useState} from 'react';
-import {ArrowDown,ArrowRight,ArrowUp,BookOpen,Bookmark,ChartNoAxesColumn,ChevronRight,Flame,House,Layers,Mic,NotebookPen,Settings,Sparkles,Target,Trash2,Zap} from 'lucide-react';
-import {Button} from '@/components/ui/button';
-import {Audio,Practice} from './practice';
-import {Notes} from './notes';
-import {backupSchema,day,kinds,modes,reviewQueue,streaks,type Data,type Item} from '@/lib/model';
-import {download,mergeData,removeItems,useStudy} from '@/lib/storage';
-import {koreanVoices} from '@/lib/speech';
-const nav=[['home','Home',House],['learn','Learn',BookOpen],['practice','Practice',Sparkles],['speaking','Speaking',Mic],['review','Review',Layers],['notes','My Notes',NotebookPen],['progress','Progress',ChartNoAxesColumn],['settings','Settings',Settings]] as const;
-const mastery=['New','Learning','Practising','Strong','Mastered'];
-export function Haru({section,supplied}:{section:string;supplied:string}){
- const {data,load,ready,error}=useStudy();const [now]=useState(Date.now);
- useEffect(()=>{void load();if('serviceWorker' in navigator&&process.env.NODE_ENV==='production')navigator.serviceWorker.register('/sw.js').catch(()=>undefined);},[load]);
- useEffect(()=>{document.documentElement.dataset.theme=data.settings.theme;document.documentElement.dataset.motion=data.settings.motion?'yes':'no';},[data.settings.theme,data.settings.motion]);
- const due=reviewQueue(data.items,data.progress).filter(i=>data.progress.some(p=>p.itemId===i.id&&p.due<=now)).length;
- return <div className="app-shell"><a className="skip" href="#content">Skip to content</a>
- <aside className="sidebar"><Link className="brand" href="/"><span>하</span><strong>Haru Korean<small>하루 · A LITTLE EVERY DAY</small></strong></Link><nav aria-label="Main navigation">{nav.map(([key,label,Icon])=><Link className={section===key?'active':''} aria-current={section===key?'page':undefined} href={key==='home'?'/':'/'+key+'/'} key={key}><Icon size={20}/><span>{label}</span>{key==='review'&&due>0&&<b>{due}</b>}</Link>)}</nav><div className="sidebar-foot">한 걸음씩<small>One step at a time.</small></div></aside>
- <div className="mobile-brand"><Link className="brand" href="/"><span>하</span><strong>Haru Korean</strong></Link></div>
- <main id="content" className="main">{error&&<div className="notice" role="alert">{error}</div>}{!ready?<p role="status">Opening your study space…</p>:section==='home'?<Home data={data} supplied={supplied}/>:section==='learn'?<Learn data={data}/>:section==='notes'?<Notes data={data} supplied={supplied}/>:section==='settings'?<Preferences data={data}/>:section==='progress'?<ProgressPage data={data}/>:<Practice data={data} initialMode={section==='speaking'?'Speaking':section==='review'?'Flashcards':'Mixed'} review={section==='review'}/>}</main></div>;
+
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  ChevronDown,
+  Layers,
+  Play,
+  Plus,
+  LayoutGrid, List, MoonStar,
+  X,
+} from 'lucide-react';
+import { itemKey, type Item } from '@/lib/model';
+import { useStudy } from '@/lib/storage';
+import { withWorkbook } from '@/lib/workbook';
+import { loadNarration,stopSpeech } from '@/lib/speech';
+import { reviewCards } from '@/lib/review';
+import { Review } from './review';
+import { CheatSheet } from './cheat-sheet';
+import { AudioButton } from './audio';
+import { pronunciation, topicInfo } from '@/lib/topics';
+import { Flag, TopicArt } from './art';
+import { Notes } from './notes';
+
+type Topic = ReturnType<typeof topicInfo> & { items: Item[] };
+
+function groupTopics(items: Item[]) {
+  const topics = new Map<string, Topic>();
+  const workbookPairs = new Set<string>();
+  for (const item of items) {
+    const info = topicInfo(item.chapter);
+    const id = info.chapter.toLowerCase();
+    // Keep earlier manual imports in storage, but don't show the same pair
+    // again below the numbered lesson when it was already imported.
+    const key = id + '|' + itemKey(item);
+    if (item.chapterPosition) workbookPairs.add(key);
+    else if (workbookPairs.has(key)) continue;
+    if (!topics.has(id)) topics.set(id, { ...info, items: [] });
+    topics.get(id)!.items.push(item);
+  }
+  return [...topics.values()];
 }
-function Home({data,supplied}:{data:Data;supplied:string}){
- const save=useStudy(x=>x.save);const [quick,setQuick]=useState(false);const recent=data.sessions.at(-1);const [now]=useState(Date.now);const today=data.sessions.filter(s=>day(s.at)===day(now));const xp=today.reduce((n,s)=>n+s.answers.reduce((m,a)=>m+a.xp,0),0),minutes=today.reduce((n,s)=>n+s.seconds,0)/60;
- const level=data.progress.filter(p=>p.correct>0);const stats=[['Daily XP',xp,Zap],['Day streak',streaks(data.sessions).current,Flame],['Words practised',level.filter(p=>data.items.some(i=>i.id===p.itemId&&i.type==='vocabulary')).length,BookOpen],['Sentences practised',level.filter(p=>data.items.some(i=>i.id===p.itemId&&['sentence','question'].includes(i.type))).length,NotebookPen]];
- const recommended=data.chapters.find(c=>data.lessons.some(l=>l.chapter===c.title&&l.itemIds.some(id=>!data.progress.some(p=>p.itemId===id&&p.correct>0))));
- const recentChapters=[...new Set(data.sessions.slice().reverse().flatMap(s=>s.answers.map(a=>data.items.find(i=>i.id===a.itemId)?.chapter)).filter(Boolean))].slice(0,3);
- if(quick)return <Practice data={data} onExit={()=>setQuick(false)}/>;
- return <><header className="page-title"><span className="eyebrow">YOUR KOREAN STUDY SPACE</span><h1>안녕하세요, Subhom!</h1><p>A little practice today goes a long way.</p></header>
- <section className="hero"><div><span className="eyebrow">TODAY’S LESSON</span><h2>Make Korean<br/>part of your day.</h2><p>{recommended?recommended.title:'Review a favourite chapter'} · {data.settings.goal} minute goal</p><div className="inline wrap"><Button asChild variant="primary"><Link href={recommended?'/learn/#'+encodeURIComponent(recommended.title):'/review/'}>Continue learning <ArrowRight size={17}/></Link></Button><Button onClick={()=>setQuick(true)}>Quick practice</Button></div></div><div className="hero-art" aria-hidden="true"><div className="sun"/><div className="hill one"/><div className="hill two"/><div className="hill three"/><span>하루</span><small>한 걸음씩</small></div></section>
- {supplied&&!data.notes.some(n=>n.raw===supplied)&&<div className="notice inline spread"><span>Your tutor notes are ready to preview.</span><Link href="/notes/">Open My Notes <ChevronRight size={16}/></Link></div>}
- <div className="stat-grid">{stats.map(([label,value,Icon])=>{const Glyph=Icon as typeof Zap;return <article className="panel stat" key={String(label)}><Glyph size={22}/><strong>{String(value)}</strong><span>{String(label)}</span></article>;})}</div>
- <div className="home-grid"><section className="panel stack"><h2><Target size={22}/> Today’s goal</h2><progress max={data.settings.goal} value={Math.min(minutes,data.settings.goal)} aria-label="Daily study goal"/><p>{Math.floor(minutes)} of {data.settings.goal} minutes practised</p><div className="inline wrap">{[5,10,15,30].map(n=><Button aria-pressed={data.settings.goal===n} key={n} onClick={()=>void save(d=>({...d,settings:{...d.settings,goal:n as Data['settings']['goal']}}))}>{n} min</Button>)}</div></section>
- <section className="panel stack"><h2><Layers size={22}/> Review and recent study</h2><p>{data.progress.filter(p=>p.due<=now).length} previously studied items due</p><Link className="text-link" href="/review/">Open smart review <ArrowRight size={16}/></Link>{recent?<p className="muted">{recentChapters.join(' · ')||recent.mode}</p>:<p className="muted">Your study history will appear here.</p>}</section></div></>;
+
+function count(items: Item[]) {
+  const words = items.every((item) => item.type === 'vocabulary');
+  const noun = words
+    ? 'word'
+    : items.every((item) => item.type === 'sentence' || item.type === 'question')
+      ? 'phrase'
+      : 'item';
+  return items.length + ' ' + noun + (items.length === 1 ? '' : 's');
 }
-function Learn({data}:{data:Data}){
- const save=useStudy(s=>s.save);const [tab,setTab]=useState('chapters'),[scope,setScope]=useState<Item[]|null>(null),[review,setReview]=useState(false),[query,setQuery]=useState(''),[chapter,setChapter]=useState(''),[type,setType]=useState(''),[level,setLevel]=useState(''),[bookmarks,setBookmarks]=useState(false),[manage,setManage]=useState(''),[newTitle,setNewTitle]=useState(''),[picked,setPicked]=useState<string[]>([]),[moveTo,setMoveTo]=useState(''),[edit,setEdit]=useState(''),[msg,setMsg]=useState('');
- const filtered=data.items.filter(i=>(!chapter||i.chapter===chapter||data.lessons.some(l=>l.chapter===chapter&&l.itemIds.includes(i.id)))&&(!type||i.type===type)&&(!bookmarks||i.bookmarked)&&(!level||(data.progress.find(p=>p.itemId===i.id)?.level??0)===+level)&&[i.korean,i.english,i.romanization].some(v=>v.normalize('NFC').toLowerCase().includes(query.normalize('NFC').trim().toLowerCase())));
- const start=(ids:string[],r=false)=>{setScope(ids.flatMap(id=>data.items.find(i=>i.id===id)??[]));setReview(r);};
- if(scope)return <Practice data={data} scope={scope} review={review} initialMode="Flashcards" onExit={()=>setScope(null)}/>;
- async function rename(old:string){const name=newTitle.trim();if(!name||data.chapters.some(c=>c.title===name)){setMsg('Choose a unique chapter name.');return;}if(await save(d=>({...d,chapters:d.chapters.map(c=>c.title===old?{...c,title:name}:c),items:d.items.map(i=>i.chapter===old?{...i,chapter:name}:i),lessons:d.lessons.map(l=>l.chapter===old?{...l,chapter:name}:l)}))){setManage('');setMsg('');}}
- return <><header className="page-title"><span className="eyebrow">YOUR LESSONS</span><h1>Learn at your pace</h1><p>From your first hello to a conversation of your own.</p></header><div className="inline wrap"><Button aria-pressed={tab==='chapters'} onClick={()=>setTab('chapters')}>Chapters</Button><Button aria-pressed={tab==='library'} onClick={()=>setTab('library')}>Learning library</Button><Button asChild variant="quiet"><Link href="/notes/">Import notes</Link></Button></div>
- {tab==='chapters'?<div className="chapter-grid">{data.chapters.map((c,index)=>{const lessons=data.lessons.filter(l=>l.chapter===c.title);const ids=[...new Set([...data.items.filter(i=>i.chapter===c.title).map(i=>i.id),...lessons.flatMap(l=>l.itemIds)])],items=data.items.filter(i=>ids.includes(i.id));const active=data.progress.filter(p=>ids.includes(p.itemId));const completion=Math.round(active.length*100/Math.max(1,ids.length)),mastered=Math.round(active.filter(p=>p.level===4).length*100/Math.max(1,ids.length));return <section className="panel stack chapter" key={c.title} id={c.title}><div className="inline spread"><span className={'chapter-icon tint-'+index%4}>{c.icon}</span><span className="muted">CHAPTER {String(index+1).padStart(2,'0')}</span></div><h2>{c.title}</h2><p lang="ko" className="muted">{c.ko}</p><p>{items.filter(i=>i.type==='vocabulary').length} words · {items.filter(i=>i.type==='sentence'||i.type==='question').length} sentences</p><progress value={completion} max={100} aria-label={c.title+' completion'}/><small>{completion}% practised · {mastered}% mastered</small>
- {items.length>0?<div className="inline wrap"><Button variant="primary" onClick={()=>start(ids)}>Start learning</Button><Button onClick={()=>start(ids,true)}>Review</Button></div>:<Button variant="quiet" asChild><Link href="/notes/">Add notes to start</Link></Button>}
- <details><summary>Lessons and chapter settings</summary>{lessons.map((l,i)=><div className="lesson-row" key={l.id}><button className="text-link" onClick={()=>start(l.itemIds)} disabled={!l.itemIds.length}>{l.title} ({l.itemIds.length})</button><Button variant="quiet" aria-label="Move lesson up" disabled={!i} onClick={()=>void save(d=>{const copy=[...d.lessons];const a=copy.findIndex(x=>x.id===l.id),b=copy.findIndex(x=>x.id===lessons[i-1].id);[copy[a],copy[b]]=[copy[b],copy[a]];return{...d,lessons:copy};})}><ArrowUp size={14}/></Button><Button variant="quiet" aria-label="Move lesson down" disabled={i===lessons.length-1} onClick={()=>void save(d=>{const copy=[...d.lessons];const a=copy.findIndex(x=>x.id===l.id),b=copy.findIndex(x=>x.id===lessons[i+1].id);[copy[a],copy[b]]=[copy[b],copy[a]];return{...d,lessons:copy};})}><ArrowDown size={14}/></Button></div>)}
- {manage===c.title?<label>New chapter name<input value={newTitle} onChange={e=>setNewTitle(e.target.value)}/><Button onClick={()=>void rename(c.title)}>Save name</Button><span role="status">{msg}</span></label>:<Button variant="quiet" onClick={()=>{setManage(c.title);setNewTitle(c.title);}}>Rename chapter</Button>}</details></section>;})}</div>:
- <section className="panel stack"><h2>Learning library</h2><div className="form-grid"><label>Search<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Korean, English or romanization"/></label><label>Chapter<select value={chapter} onChange={e=>setChapter(e.target.value)}><option value="">All chapters</option>{data.chapters.map(c=><option key={c.title}>{c.title}</option>)}</select></label><label>Type<select value={type} onChange={e=>setType(e.target.value)}><option value="">Any type</option>{kinds.map(k=><option key={k}>{k}</option>)}</select></label><label>Mastery<select value={level} onChange={e=>setLevel(e.target.value)}><option value="">Any level</option>{mastery.map((m,i)=><option value={i} key={m}>{m}</option>)}</select></label></div>
- <div className="inline wrap checks"><label><input type="checkbox" checked={bookmarks} onChange={e=>setBookmarks(e.target.checked)}/> Bookmarks only</label><span>{filtered.length} entries</span>{picked.length>0&&<><select aria-label="Move selected items to chapter" value={moveTo} onChange={e=>setMoveTo(e.target.value)}><option value="">Move {picked.length} selected</option>{data.chapters.map(c=><option key={c.title}>{c.title}</option>)}</select><Button disabled={!moveTo} onClick={async()=>{if(await save(d=>{const ids=new Set(picked);return{...d,items:d.items.map(i=>ids.has(i.id)?{...i,chapter:moveTo}:i),lessons:d.lessons.map(l=>l.chapter!==moveTo?{...l,itemIds:l.itemIds.filter(id=>!ids.has(id))}:l)};}))setPicked([]);}}>Move</Button></>}</div>
- <div className="library-list">{filtered.map(i=><article key={i.id} className="library-row"><input type="checkbox" aria-label={`Select ${i.korean}`} checked={picked.includes(i.id)} onChange={()=>setPicked(x=>x.includes(i.id)?x.filter(id=>id!==i.id):[...x,i.id])}/><div><h3 lang="ko">{i.korean}</h3><span>{i.english}</span><p className="muted">{i.romanization} · {i.chapter} · {mastery[data.progress.find(p=>p.itemId===i.id)?.level??0]}</p>{edit===i.id&&<form className="stack" onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);if(await save(d=>({...d,items:d.items.map(x=>x.id===i.id?{...x,korean:String(f.get('korean')).trim(),english:String(f.get('english')).trim(),romanization:String(f.get('roman')).trim(),explanation:String(f.get('explanation')),alternatives:String(f.get('alt')).split('|').map(v=>v.trim()).filter(Boolean)}:x)})))setEdit('');}}><label>Korean<input required name="korean" defaultValue={i.korean}/></label><label>English<input required name="english" defaultValue={i.english}/></label><label>Romanization<input name="roman" defaultValue={i.romanization}/></label><label>Explanation<input name="explanation" defaultValue={i.explanation}/></label><label>Alternatives<input name="alt" defaultValue={i.alternatives.join(' | ')}/></label><Button variant="primary">Save item</Button></form>}</div>
- <div className="inline wrap"><Audio text={i.korean} settings={data.settings} compact/><Button aria-label={i.bookmarked?'Remove bookmark':'Bookmark'} aria-pressed={i.bookmarked} onClick={()=>void save(d=>({...d,items:d.items.map(x=>x.id===i.id?{...x,bookmarked:!x.bookmarked}:x)}))}><Bookmark size={15}/></Button><Button onClick={()=>setEdit(edit===i.id?'':i.id)}>{edit===i.id?'Cancel':'Edit'}</Button><Button variant="danger" aria-label="Delete item" onClick={()=>{if(window.confirm('Delete this study item and its review schedule?'))void save(d=>removeItems(d,[i.id]));}}><Trash2 size={15}/></Button></div></article>)}</div>
- {!filtered.length&&<p>No matching entries.</p>}</section>}</>;
+
+function Entry({ item, onError }: { item: Item; onError: (message: string) => void }) {
+  return (
+    <>
+      {item.chapterHeading && <h3 className="chapter-heading">{item.chapterHeading}</h3>}
+      {item.section && <p className="section-title">{item.section}</p>}
+      <div className={item.type === 'vocabulary' ? 'entry' : 'entry phrase'}>
+        <AudioButton key={item.id} word={item.korean} onError={onError} />
+        <strong lang="ko">{item.korean}</strong>
+        <span className="roman">{pronunciation(item)}</span>
+        <span className="meaning">{item.english}</span>
+      </div>
+      {item.explanation && item.explanation !== item.english && (
+        <p className="lesson-note">{item.explanation}</p>
+      )}
+    </>
+  );
 }
-function Preferences({data}:{data:Data}){
- const save=useStudy(s=>s.save);const [voiceList,setVoiceList]=useState<SpeechSynthesisVoice[]>([]),[restore,setRestore]=useState<Data|null>(null),[msg,setMsg]=useState('');
- useEffect(()=>{if(!('speechSynthesis' in window))return;const refresh=()=>setVoiceList(koreanVoices());refresh();window.speechSynthesis.addEventListener('voiceschanged',refresh);return()=>window.speechSynthesis.removeEventListener('voiceschanged',refresh);},[]);
- const setting=<K extends keyof Data['settings']>(key:K,value:Data['settings'][K])=>void save(d=>({...d,settings:{...d.settings,[key]:value}}));
- function csv(deck=false){const escape=(x:string)=>'"'+x.replaceAll('"','""')+'"';const lines=data.items.filter(i=>deck||i.type==='vocabulary').map(i=>[i.korean,i.romanization,i.english,i.chapter].map(escape).join(','));download(deck?'haru-flashcards.csv':'haru-vocabulary.csv',['Korean,Romanization,English,Chapter',...lines].join('\r\n'),'text/csv;charset=utf-8');}
- return <><header className="page-title"><span className="eyebrow">MAKE IT YOURS</span><h1>Settings</h1><p>Choose your pace, voice and how you keep your data.</p></header><section className="panel stack"><h2>Study preferences</h2><div className="form-grid">
- <label>Daily goal<select value={data.settings.goal} onChange={e=>setting('goal',+e.target.value as Data['settings']['goal'])}>{[5,10,15,30].map(n=><option key={n} value={n}>{n} minutes</option>)}</select></label>
- <label>Difficulty<select value={data.settings.difficulty} onChange={e=>setting('difficulty',e.target.value as Data['settings']['difficulty'])}>{['Beginner','Intermediate','Challenge'].map(n=><option key={n}>{n}</option>)}</select></label>
- <label>Theme<select value={data.settings.theme} onChange={e=>setting('theme',e.target.value as Data['settings']['theme'])}>{['system','light','dark'].map(n=><option key={n}>{n}</option>)}</select></label>
- <label>Korean voice<select value={data.settings.voice} onChange={e=>setting('voice',e.target.value)}><option value="">Device default Korean voice</option>{voiceList.map(v=><option value={v.voiceURI} key={v.voiceURI}>{v.name}</option>)}</select></label>
- <label>Speech rate: {data.settings.rate}×<input type="range" min=".5" max="1.5" step=".05" value={data.settings.rate} onChange={e=>setting('rate',+e.target.value)}/></label></div>
- <div className="checks inline wrap"><label><input type="checkbox" checked={data.settings.roman} onChange={e=>setting('roman',e.target.checked)}/> Show romanization</label><label><input type="checkbox" checked={data.settings.motion} onChange={e=>setting('motion',e.target.checked)}/> Animations</label></div><Audio text="안녕하세요." settings={data.settings}/></section>
- <section className="panel stack"><h2>Your data</h2><p>Notes and progress stay in this browser on this device. Export a backup before switching devices or clearing website data.</p><div className="inline wrap"><Button onClick={()=>download('haru-backup.json',JSON.stringify(data,null,2),'application/json')}>Export JSON backup</Button><Button onClick={()=>csv()}>Vocabulary CSV</Button><Button onClick={()=>csv(true)}>Flashcard CSV</Button><Button onClick={()=>download('haru-notes.txt',data.notes.map(n=>n.title+'\n\n'+n.raw).join('\n\n---\n\n'))}>Export notes</Button>
- <label className="button ghost file-button">Preview backup restore<input type="file" accept=".json,application/json" onChange={async e=>{const f=e.target.files?.[0];if(!f)return;setRestore(null);if(f.size>20_000_000){setMsg('Backup must be smaller than 20 MB.');return;}try{const p=backupSchema.parse(JSON.parse(await f.text()));setRestore(p);setMsg('');}catch{setMsg('This file is not a valid Haru backup. Nothing changed.');}e.target.value='';}}/></label></div>
- {restore&&<div className="notice stack"><strong>Backup preview</strong><p>{restore.items.length} items, {restore.notes.length} notes, {restore.sessions.length} sessions. Merge keeps your existing settings and takes the newer review record for each match.</p><div className="inline wrap"><Button variant="primary" onClick={async()=>{if(await save(d=>mergeData(d,restore))){setRestore(null);setMsg('Backup merged.');}}}>Merge backup</Button><Button variant="danger" onClick={async()=>{if(window.confirm('Replace all local notes, settings and progress with this backup?')&&await save(()=>restore)){setRestore(null);setMsg('Backup restored.');}}}>Replace local data</Button><Button onClick={()=>setRestore(null)}>Cancel</Button></div></div>}
- <Button variant="danger" onClick={async()=>{if(window.confirm('Clear saved progress and sessions but keep your notes?')&&await save(d=>({...d,progress:[],sessions:[]})))setMsg('Progress reset. Your notes are still here.');}}>Reset progress</Button><div role="status">{msg}</div></section></>;
+
+function TopicRow({
+  topic,
+  open,
+  toggle,
+  start,review,
+}: {
+  topic: Topic;
+  open: boolean;
+  toggle: () => void;
+  start: () => void;review:()=>void;
+}) {
+  const id = useId();
+  const [list,setList]=useState(false);
+  function chooseList(value:boolean){
+    stopSpeech();
+    setError('');
+    setList(value);
+    findTopic(topic.chapter)?.scrollIntoView({block:'start'});
+  }
+  const [error, setError] = useState('');
+  return (
+    <section
+      className={'topic' + (open ? ' expanded' : '')}
+      aria-label={topic.label}
+      data-topic={topic.chapter.toLowerCase()}
+    >
+      <div className="topic-head">
+        <div className="row">
+          <h2>
+            <button
+              className="toggle"
+              aria-expanded={open}
+              aria-controls={id}
+              onClick={() => {
+                setError('');
+                setList(false);toggle();
+              }}
+            >
+              <TopicArt name={topic.label} />
+              <span className="topic-title">
+                <span>
+                  {topic.label} {topic.korean && <span lang="ko">{topic.korean}</span>}
+                </span>
+                <small>{count(topic.items)}</small>
+              </span>
+              <ChevronDown className="chevron" size={23} strokeWidth={2.6} />
+            </button>
+          </h2>
+          <button className="learn raised" aria-label={'Learn ' + topic.label} onClick={start}>
+            <Play size={16} fill="currentColor" strokeWidth={3} />
+            Learn
+          </button>
+        </div>
+        {open&&<div className="sheet-tools">
+          <div className="switch">
+            <button aria-pressed={!list} onClick={()=>chooseList(false)}><LayoutGrid size={17}/>Cheat sheet</button>
+            <button aria-pressed={list} onClick={()=>chooseList(true)}><List size={17}/>List</button>
+          </div>
+          <button className="quick" onClick={review}><MoonStar size={17}/>Review {Math.min(5,new Set(topic.items.map(i=>i.korean)).size)}</button>
+        </div>}
+        {open && error && (
+          <p role="status" className="notice">
+            {error}
+          </p>
+        )}
+      </div>
+      <div id={id} hidden={!open}>
+        {open && !list && <CheatSheet items={topic.items} label={topic.label} onError={setError}/>}
+        {open && list && (
+          <div className="entries">
+            {topic.items.map((item) => (
+              <Entry key={item.id} item={item} onError={setError} />
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
 }
-function ProgressPage({data}:{data:Data}){
- const [now]=useState(Date.now);const answers=data.sessions.flatMap(s=>s.answers),correct=answers.filter(a=>a.ok).length;const streak=streaks(data.sessions);const xp=answers.reduce((n,a)=>n+a.xp,0);const weak=reviewQueue(data.items,data.progress,now,true).slice(0,8);const mastered=(kind:string)=>data.progress.filter(p=>p.level===4&&data.items.some(i=>i.id===p.itemId&&(i.type===kind||(kind==='sentence'&&i.type==='question')))).length;
- const dates=(n:number)=>Array.from({length:n},(_,i)=>{const date=new Date(now);date.setDate(date.getDate()+i-n+1);const sessions=data.sessions.filter(s=>day(s.at)===day(+date));return{date,seconds:sessions.reduce((a,s)=>a+s.seconds,0)};});
- const week=dates(7),max=Math.max(60,...week.map(d=>d.seconds));const speech=data.sessions.flatMap(s=>s.answers.flatMap(a=>a.score===undefined?[]:[{...a,at:s.at}])).slice(-10).reverse();
- const achievements=[['First Korean Word',data.items.some(i=>i.type==='vocabulary'&&answers.some(a=>a.ok&&a.itemId===i.id))],['First Conversation',answers.some(a=>a.mode==='Conversation')],['Seven-Day Learner',streak.longest>=7],['50 Words Mastered',mastered('vocabulary')>=50],['100 Words Mastered',mastered('vocabulary')>=100],['Korean Food Explorer',data.items.some(i=>i.chapter.toLowerCase().includes('cuisine')&&answers.some(a=>a.ok&&a.itemId===i.id))],['Speech Match',speech.length>0],['Sentence Builder',answers.some(a=>a.mode==='Sentence builder'&&a.ok)],['Grammar Explorer',answers.some(a=>a.mode==='Grammar'&&a.ok)]] as const;
- return <><header className="page-title"><span className="eyebrow">SMALL STEPS ADD UP</span><h1>Your progress</h1><p>Results from your actual study sessions.</p></header>
- <div className="stat-grid">{[['Total XP',xp],['Accuracy',answers.length?Math.round(correct/answers.length*100)+'%':'—'],['Longest streak',streak.longest+' days'],['Current streak',streak.current+' days'],['Words imported',data.items.filter(i=>i.type==='vocabulary').length],['Words mastered',mastered('vocabulary')],['Sentences mastered',mastered('sentence')],['Weekly practice',Math.round(week.reduce((n,d)=>n+d.seconds,0)/60)+' min']].map(([label,v])=><div className="panel stat" key={label}><strong>{v}</strong><span>{label}</span></div>)}</div>
- <div className="home-grid"><section className="panel stack"><h2>Last seven days</h2><div className="bars">{week.map(x=><div key={day(+x.date)}><div className="bar-track"><div style={{height:(x.seconds/max*100)+'%'}}/></div><small>{x.date.toLocaleDateString(undefined,{weekday:'short'})}</small><small>{Math.round(x.seconds/60)}m</small></div>)}</div><h3>Last 28 days</h3><div className="calendar">{dates(28).map(x=><span key={day(+x.date)} title={x.date.toLocaleDateString()+' · '+x.seconds+' seconds'} aria-label={x.date.toLocaleDateString()+' · '+x.seconds+' seconds'} className={x.seconds?'studied':''}>{x.date.getDate()}</span>)}</div></section>
- <section className="panel stack"><h2>Achievements</h2><div className="checks">{achievements.map(([name,got])=><span key={name}>{got?'✦':'○'} {name}</span>)}</div><h3>Needs more practice</h3><p>{weak.length?weak.map(i=>i.korean).join(' · '):'Missed words and sentences will appear here.'}</p><Link className="text-link" href="/review/">Open smart review <ArrowRight size={15}/></Link></section></div>
- <div className="home-grid"><section className="panel stack"><h2>By chapter</h2>{data.chapters.filter(c=>data.items.some(i=>i.chapter===c.title)).map(c=>{const items=data.items.filter(i=>i.chapter===c.title);const ids=new Set(items.map(i=>i.id));const n=data.progress.filter(p=>ids.has(p.itemId)&&p.level===4).length;const a=answers.filter(x=>ids.has(x.itemId));return <div key={c.title}><strong>{c.title}</strong><progress aria-label={c.title+' mastery'} value={n} max={items.length}/><small>{n}/{items.length} mastered · {a.length?Math.round(a.filter(x=>x.ok).length/a.length*100)+'% accuracy':'not yet practised'}</small></div>;})}</section>
- <section className="panel stack"><h2>Practice history</h2>{data.sessions.length?[...data.sessions].reverse().slice(0,8).map(s=><p key={s.id}>{new Date(s.at).toLocaleDateString()} · {s.mode} · {s.answers.filter(a=>a.ok).length}/{s.answers.length} correct</p>):<p>No study sessions yet.</p>}<h3>By exercise</h3>{modes.map(m=>{const a=answers.filter(x=>x.mode===m);return a.length?<small key={m}>{m}: {Math.round(a.filter(x=>x.ok).length/a.length*100)}% ({a.length} attempts)</small>:null;})}
- <h3>Speech Match Scores</h3>{speech.length?speech.map((s,i)=><small key={i}>{data.items.find(x=>x.id===s.itemId)?.korean??'Removed item'} · {s.score}/100</small>):<p>No speech results yet.</p>}
- <h3>Upcoming reviews</h3>{data.progress.filter(p=>p.due>now).sort((a,b)=>a.due-b.due).slice(0,5).map(p=><small key={p.itemId}>{data.items.find(i=>i.id===p.itemId)?.korean} · {new Date(p.due).toLocaleDateString()}</small>)}</section></div></>;
+
+function Modal({ children, close }: { children: ReactNode; close: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      stopSpeech();
+    };
+  }, []);
+  return (
+    <dialog ref={ref} aria-labelledby="modal-heading" onCancel={close}>
+      <button className="icon-button close" aria-label="Close" onClick={close}>
+        <X />
+      </button>
+      {children}
+    </dialog>
+  );
+}
+
+function Learn({ topic, close }: { topic: Topic; close: () => void }) {
+  const [index, setIndex] = useState(0);
+  const [error, setError] = useState('');
+  const item = topic.items[index];
+  const last = index === topic.items.length - 1;
+  function move(to: number) {
+    stopSpeech();
+    setError('');
+    setIndex(to);
+  }
+  return (
+    <>
+      <h2 className="modal-title" id="modal-heading">
+        <TopicArt name={topic.label} />
+        {topic.label}
+      </h2>
+      <div className="progress">
+        <progress max={topic.items.length} value={index + 1} aria-label="Lesson progress" />
+        {index + 1} / {topic.items.length}
+      </div>
+      <div className="study" aria-live="polite" aria-atomic="true">
+        <Entry item={item} onError={setError} />
+        {error && <p className="notice">{error}</p>}
+      </div>
+      <div className="actions">
+        <button
+          className="back"
+          onClick={() => move(index - 1)}
+          disabled={!index}
+          aria-label="Previous"
+        >
+          <ArrowLeft />
+        </button>
+        <button className="primary raised" onClick={() => (last ? close() : move(index + 1))}>
+          {last ? (
+            <>
+              Finish <Check />
+            </>
+          ) : (
+            <>
+              Next <ArrowRight />
+            </>
+          )}
+        </button>
+      </div>
+    </>
+  );
+}
+
+function findTopic(chapter: string) {
+  return Array.from(document.querySelectorAll<HTMLElement>('[data-topic]')).find(
+    (row) => row.dataset.topic === chapter.toLowerCase(),
+  );
+}
+
+export function Haru({ workbook }: { workbook: string }) {
+  const { data: saved, load, ready, error } = useStudy();
+  const data = useMemo(
+    () => (ready ? saved : withWorkbook(saved, workbook)),
+    [ready, saved, workbook],
+  );
+  const topics = useMemo(() => groupTopics(data.items), [data.items]);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [modal, setModal] = useState<Topic | 'add' | Item[] | null>(null);
+  const [added, setAdded] = useState('');
+  useEffect(() => {
+    void load(workbook);
+    void loadNarration();
+    // Some browsers start loading their voice list only after the first request.
+    window.speechSynthesis?.getVoices();
+    if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production')
+      navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  }, [load, workbook]);
+  useEffect(() => {
+    if (!added) return;
+    const row = findTopic(added);
+    row?.scrollIntoView({ block: 'start' });
+    row?.querySelector('button')?.focus({ preventScroll: true });
+    const timer = setTimeout(() => setAdded(''), 2700);
+    return () => clearTimeout(timer);
+  }, [added]);
+  const close = () => setModal(null);
+  function review(items:Item[]){
+    stopSpeech();
+    setModal(reviewCards(items,data.progress,Date.now()));
+  }
+  return (
+    <>
+      <header>
+        <div className="wrap header-inner">
+          <div className="brand">Haru</div>
+          <div className="language">
+            <Flag />
+            <span>Korean</span>
+          </div>
+          <button className="primary raised add" onClick={() => {stopSpeech();setModal('add')}} disabled={!ready}>
+            <Plus size={21} strokeWidth={3} />
+            Add notes
+          </button>
+        </div>
+      </header>
+      <main className="wrap">
+        <div className="banner">
+          <h1>My lessons</h1>
+          <p>
+            <span>
+              <Layers size={19} />
+              {topics.length} {topics.length === 1 ? 'topic' : 'topics'}
+            </span>
+            <b>·</b>
+            <span>
+              <BookOpen size={19} />
+              {topics.reduce((total, topic) => total + topic.items.length, 0)} words &amp; phrases
+            </span>
+          </p>
+          {topics.length>0&&<button className="bedtime" onClick={()=>review(topics.flatMap(t=>t.items))} disabled={!ready}>
+            <MoonStar size={18}/>Bedtime review</button>}
+        </div>
+        {error && (
+          <p role="alert" className="notice">
+            {error}
+          </p>
+        )}
+        {topics.length === 0 && (
+          <p className="empty">Add your class notes to create your first topic.</p>
+        )}
+        {topics.map((topic) => (
+          <TopicRow
+            key={topic.chapter}
+            topic={topic}
+            open={expanded === topic.chapter}
+            toggle={() => {
+              stopSpeech();
+              const opening = expanded !== topic.chapter;
+              setExpanded(opening ? topic.chapter : null);
+              requestAnimationFrame(() => {
+                const el = findTopic(topic.chapter);
+                if (!el) return;
+                const top = el.getBoundingClientRect().top;
+                if (top < 0 || opening)
+                  el.scrollIntoView({ block: 'start' });
+              });
+            }}
+            start={() => {stopSpeech();setModal(topic)}} review={()=>review(topic.items)}
+          />
+        ))}
+        <footer><a href="/credits.html" target="_blank" rel="noreferrer">Audio &amp; illustration credits</a></footer>
+        {added && (
+          <div role="status" className="toast">
+            <Check size={18} />
+            Notes added
+          </div>
+        )}
+      </main>
+      {modal && (
+        <Modal close={close}>
+          {modal === 'add' ? (
+            <Notes
+              onSave={(chapter) => {
+                close();
+                setAdded(chapter);
+              }}
+            />
+          ) : Array.isArray(modal)?<Review cards={modal} close={close}/>: (
+            <Learn topic={modal} close={close} />
+          )}
+        </Modal>
+      )}
+    </>
+  );
 }

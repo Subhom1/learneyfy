@@ -1,25 +1,110 @@
-import {expect,test} from '@playwright/test';
-test('import, preview, confirm, study, persist, export and restore',async({page})=>{
- await page.goto('/notes/');
- await page.getByLabel('Lesson title').fill('My weekend');
- await page.getByLabel('Paste notes').fill('# Weekend\n## Sentences\n저는 향수를 만들어요.\nJeo-neun Hyang-su-reul Man-deu-reo-yo.\nI make a perfume.');
- await page.getByRole('button',{name:'Preview extraction'}).click();await expect(page.getByText('1 sentence',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Confirm import'}).first().click();await expect(page.getByRole('status')).toContainText('Saved 1 entries');
- await page.goto('/learn/');const chapter=page.locator('section').filter({has:page.getByRole('heading',{name:'Weekend',exact:true})});await chapter.getByRole('button',{name:'Start learning'}).click();await page.getByRole('button',{name:'Start session'}).click();await page.getByRole('button',{name:'Reveal answer'}).click();await expect(page.getByText('I make a perfume.')).toBeVisible();await page.getByRole('button',{name:'Good',exact:true}).click();await page.getByRole('button',{name:'Finish session'}).click();await expect(page.getByRole('heading',{name:'Session complete'})).toBeVisible();
- await page.goto('/progress/');await expect(page.locator('.stat').filter({hasText:'Total XP'}).getByText('10',{exact:true})).toBeVisible();await page.reload();await expect(page.locator('.stat').filter({hasText:'Total XP'}).getByText('10',{exact:true})).toBeVisible();
- await page.goto('/settings/');const result=page.waitForEvent('download');await page.getByRole('button',{name:'Export JSON backup'}).click();const downloaded=await result;const path=(await downloaded.path())!;await page.getByLabel('Preview backup restore').setInputFiles(path);await expect(page.getByText('Backup preview')).toBeVisible();await page.getByRole('button',{name:'Merge backup'}).click();await expect(page.getByText('Backup merged.')).toBeVisible();
+import { expect, test } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Add notes' })).toBeEnabled();
 });
-test('sentence building, quiz, and honest speaking fallback',async({page})=>{
- await page.addInitScript(()=>{Object.defineProperty(window,'SpeechRecognition',{value:undefined,configurable:true});Object.defineProperty(window,'webkitSpeechRecognition',{value:undefined,configurable:true});});
- await page.goto('/practice/');await page.getByLabel('Exercise mode').selectOption('Sentence builder');await page.getByRole('checkbox',{name:'Shuffle questions'}).uncheck();await page.getByRole('button',{name:'Start session'}).click();
- const first=await page.locator('.practice-prompt').textContent();expect(first).toBe('Nice to meet you.');await page.getByRole('button',{name:'만나서',exact:true}).click();await page.getByRole('button',{name:'반가워요.',exact:true}).click();await page.getByRole('button',{name:'Check answer'}).click();await expect(page.getByText('Correct',{exact:true})).toBeVisible();
- await page.goto('/practice/');await page.getByLabel('Exercise mode').selectOption('Korean → English');await page.getByRole('checkbox',{name:'Shuffle questions'}).uncheck();await page.getByRole('button',{name:'Start session'}).click();await page.getByRole('button',{name:'Hello.',exact:true}).click();await expect(page.getByText('Correct',{exact:true})).toBeVisible();
- await page.goto('/speaking/');await page.getByRole('checkbox',{name:'Shuffle questions'}).uncheck();await page.getByRole('button',{name:'Start session'}).click();await page.getByRole('button',{name:'Start microphone'}).click();await expect(page.getByText('Microphone practice is not available')).toBeVisible();await expect(page.getByText('Speech Match Score')).toHaveCount(0);await page.getByLabel('Or type your answer').fill('안녕하세요.');await page.getByRole('button',{name:'Check answer'}).click();await expect(page.getByText('Correct',{exact:true})).toBeVisible();
+
+test('browse topics, read a full lesson and finish back at the list', async ({ page }) => {
+  const family = page.getByRole('button', { name: /^Family/ });
+  await expect(page.getByRole('button', { expanded: true })).toHaveCount(0);
+  await family.click();
+  await expect(family).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText('Eom-ma', { exact: true })).toBeVisible();
+  const entries = await page.locator('.entries .entry').evaluateAll((rows) =>
+    rows.map((row) =>
+      Array.from(row.children)
+        .slice(1)
+        .map((cell) => cell.textContent!),
+    ),
+  );
+  expect(entries.length).toBeGreaterThanOrEqual(4);
+  await family.click();
+  await expect(page.getByText('Eom-ma')).not.toBeVisible();
+  await page.getByRole('button', { name: /^Transportation/ }).click();
+  await expect(page.getByText('지하철', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Learn Family' }).click();
+  const lesson = page.getByRole('dialog');
+  for (const value of entries[0]) await expect(lesson).toContainText(value);
+  await lesson.getByRole('button', { name: 'Next' }).click();
+  await expect(lesson).toContainText(entries[1][0]);
+  await lesson.getByRole('button', { name: 'Previous' }).click();
+  await expect(lesson).toContainText(entries[0][0]);
+  for (const [word] of entries.slice(1)) {
+    await lesson.getByRole('button', { name: 'Next' }).click();
+    await expect(lesson).toContainText(word);
+  }
+  await lesson.getByRole('button', { name: 'Finish' }).click();
+  await expect(lesson).not.toBeVisible();
+  await expect(page.getByText('지하철', { exact: true })).toBeVisible();
 });
-for(const scenario of ['denied','empty','match'])test('microphone '+scenario,async({page})=>{
- await page.addInitScript(s=>{
-  class FakeRecognition{onstart?:()=>void;onerror?:(x:{error:string})=>void;onresult?:(x:{results:{transcript:string}[][]})=>void;onend?:()=>void;start(){this.onstart?.();setTimeout(()=>{if(s==='denied')this.onerror?.({error:'not-allowed'});else if(s==='match')this.onresult?.({results:[[{transcript:'안녕하세요'}]]});this.onend?.();},10);}abort(){}stop(){}}
-  Object.defineProperty(window,'SpeechRecognition',{value:FakeRecognition,configurable:true});
- },scenario);
- await page.goto('/speaking/');await page.getByRole('checkbox',{name:'Shuffle questions'}).uncheck();await page.getByRole('button',{name:'Start session'}).click();await page.getByRole('button',{name:'Start microphone'}).click();
- if(scenario==='match')await expect(page.getByText(/Speech Match Score 100/)).toBeVisible();else await expect(page.getByText(scenario==='denied'?/permission was denied/:/No speech was recognized/)).toBeVisible();
+
+test('paste, categorize, correct and persist across reloads', async ({ page }) => {
+  const add = page.getByRole('button', { name: 'Add notes' });
+  await add.click();
+  const notes = page.getByRole('textbox', { name: /Paste your/ });
+  const submit = page.getByRole('button', { name: 'Add to lessons' });
+  await notes.fill('감사합니다 — Thank you\n강아지');
+  await expect(submit).toBeDisabled();
+  await expect(page.getByText(/1 duplicate/)).toBeVisible();
+  await expect(page.getByText(/missing meanings/)).toBeVisible();
+  await notes.fill(
+    '삼촌 (Sam-chon) — Uncle\n고양이 = Cat\n강아지 — Puppy\n# Weekend\n축구 — Soccer',
+  );
+  await expect(page.getByLabel('Topic for 삼촌')).toHaveValue('Family');
+  await expect(page.getByLabel('Topic for 고양이')).toHaveValue('Animals');
+  await page.getByLabel('Topic for 축구').fill('Sports');
+  await submit.click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(page.getByRole('button', { expanded: true })).toHaveCount(0);
+  const family = page.getByRole('region', { name: 'Family' });
+  await family.getByRole('button', { name: /^Family/ }).click();
+  await expect(family.getByText('Uncle')).toBeVisible();
+  await expect(family.getByText('Sam-chon')).toBeVisible();
+  await page.reload();
+  await expect(add).toBeEnabled();
+  await expect(page.getByRole('button', { expanded: true })).toHaveCount(0);
+  await family.getByRole('button', { name: /^Family/ }).click();
+  await expect(page.getByText('Uncle')).toBeVisible();
+  await page.getByRole('button', { name: /^Animals/ }).click();
+  await expect(page.getByText('Puppy')).toBeVisible();
+  await expect(page.getByText('goyangi', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Learn Sports' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Soccer');
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await family.getByRole('button', { name: /^Family/ }).click();
+  await add.click();
+  await notes.fill('# animals\n호랑이 - Tiger');
+  await submit.click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(family.getByText('Uncle')).toBeVisible();
+  await page.getByRole('button', { name: /^Animals/ }).click();
+  await expect(page.getByText('Tiger')).toBeVisible();
+  await expect(page.getByText('Puppy')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Animals/ })).toHaveCount(1);
+});
+
+test('long text, touch targets and narrow displays', async ({ page }) => {
+  const fits = () =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll('html,dialog,.entry,.row,.toggle')).every(
+        (el) => el.scrollWidth <= el.clientWidth + 1,
+      ),
+    );
+  await page.getByRole('button', { name: /^Daily life/ }).click();
+  await expect(page.locator('.entries .phrase').first()).toBeVisible();
+  const second = await page.locator('.entries .meaning').nth(1).innerText();
+  expect(await fits()).toBe(true);
+  await page.getByRole('button', { name: 'Learn Daily life' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByRole('dialog')).toContainText(second);
+  expect(await fits()).toBe(true);
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const row of await page.locator('.row').all()) {
+    const label = await row.locator('.topic-title').boundingBox();
+    const button = await row.locator('.learn').boundingBox();
+    expect(label!.x + label!.width).toBeLessThan(button!.x);
+  }
+  expect(await fits()).toBe(true);
 });
