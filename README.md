@@ -29,6 +29,8 @@ The local development app loads the numbered bilingual workbook in `class-lesson
 
 Use `npm run build:personal` for a private offline export. This **includes your class notes in the generated site**. Keep that export private. Run `npm run build` for a shareable site with sample lessons. Both builds write to `out/`. You can also paste the workbook through **Add notes** on another device.
 
+For a Vercel build, set the project environment variable `HARU_WORKBOOK_BASE64` to the base64 encoding of `class-lessons.txt`. The variable is read during the static build, so each deployment includes the complete workbook. The generated website exposes those lessons to its visitors. The variable itself stays out of Git. The generated private narration in `class-audio.json` remains available only in local personal builds.
+
 ## Short practice
 
 Open a topic to see its illustrated **Cheat sheet** or switch to **List**. Tap any tile to hear it. The Family table compares what male and female speakers call older siblings. A recording demonstrates pronunciation and may be read by any narrator.
