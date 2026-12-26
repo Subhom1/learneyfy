@@ -33,6 +33,19 @@ describe('lesson intake', () => {
     );
     expect(result.items).toMatchObject([{ korean: '커피', english: 'Coffee' }]);
   });
+  it('places hobby notes and praise under existing topics', () => {
+    const headed = organizeNotes(
+      '# My Hobby\n저의 취미는 하이킹이에요. — My hobby is hiking.\n# Compliment\n참 잘했어요! — Very good! / You did a great job!',
+      'Pasted text',
+    );
+    expect(headed.items.map((item) => item.chapter)).toEqual([
+      'Hobbies and interests',
+      'Greetings and introductions',
+    ]);
+    expect(organizeNotes('참 잘했어요! — Very good!', 'Pasted text').items[0].chapter).toBe(
+      'Greetings and introductions',
+    );
+  });
 });
 
 import { existsSync, readFileSync } from 'node:fs';

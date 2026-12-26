@@ -105,6 +105,25 @@ test('paste, categorize, correct and persist across reloads', async ({ page }) =
   await expect(page.getByRole('button', { name: /^Animals/ })).toHaveCount(1);
 });
 
+test('related headings join existing topics', async ({ page }) => {
+  await page.getByRole('button', { name: 'Add notes' }).click();
+  await page.getByRole('textbox', { name: /Paste your/ }).fill(
+    '# My Hobby\n저의 취미는 하이킹이에요. — My hobby is hiking.\n# Compliment\n참 잘했어요! — Very good! / You did a great job!',
+  );
+  await expect(page.getByLabel('Topic for 저의 취미는 하이킹이에요.')).toHaveValue('Hobbies');
+  await expect(page.getByLabel('Topic for 참 잘했어요!')).toHaveValue('Greetings');
+  await page.getByRole('button', { name: 'Add to lessons' }).click();
+  await expect(page.getByRole('region', { name: 'My Hobby' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Compliment' })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Hobbies/ }).click();
+  await expect(page.getByText('My hobby is hiking.')).toBeVisible();
+  await page.getByRole('button', { name: /^Greetings/ }).click();
+  await expect(page.getByText('Very good! / You did a great job!')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'My Hobby' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Compliment' })).toHaveCount(0);
+});
+
 test('long text, touch targets and narrow displays', async ({ page }) => {
   const fits = () =>
     page.evaluate(() =>
