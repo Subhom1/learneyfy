@@ -4,14 +4,20 @@ import { prepareNotes } from '@/lib/intake';
 import { importNotes, useStudy } from '@/lib/storage';
 import { topicInfo } from '@/lib/topics';
 
-export function Notes({ onSave }: { onSave: (chapter: string) => void }) {
+export function Notes({
+  onSave,
+  target,
+}: {
+  onSave: (chapter: string) => void;
+  target?: { chapter: string; label: string };
+}) {
   const { data, save, error } = useStudy();
   const [raw, setRaw] = useState('');
   const [names, setNames] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const { groups, duplicates, warnings } = useMemo(
-    () => prepareNotes(raw, data.items),
-    [raw, data.items],
+    () => prepareNotes(raw, data.items, target?.chapter),
+    [raw, data.items, target?.chapter],
   );
   const existing = new Map(
     data.items.map((item) => {
@@ -39,10 +45,11 @@ export function Notes({ onSave }: { onSave: (chapter: string) => void }) {
   return (
     <form onSubmit={submit}>
       <h2 className="modal-title" id="modal-heading">
-        Add notes
+        {target ? `Add to ${target.label}` : 'Add notes'}
       </h2>
       <label className="instructions" htmlFor="notes">
         Paste your Korean and English notes. Pronunciation is optional.
+        {target && ` Everything here will go into ${target.label}.`}
       </label>
       <textarea
         autoFocus
@@ -50,9 +57,13 @@ export function Notes({ onSave }: { onSave: (chapter: string) => void }) {
         rows={6}
         value={raw}
         onChange={(event) => setRaw(event.target.value)}
-        placeholder={'가족 — Ga-jok — Family\n삼촌 — Uncle\n\nWeather\n비 — Bi — Rain'}
+        placeholder={
+          target
+            ? '삼촌 — Sam-chon — Uncle\n가족과 함께 살아요. — I live with my family.'
+            : '가족 — Ga-jok — Family\n삼촌 — Uncle\n\nWeather\n비 — Bi — Rain'
+        }
       />
-      {entries.length > 0 && (
+      {entries.length > 0 && !target && (
         <div className="preview">
           <strong>Topics</strong> <span>Change a name to move the words.</span>
           <datalist id="topics">
@@ -79,6 +90,11 @@ export function Notes({ onSave }: { onSave: (chapter: string) => void }) {
             </label>
           ))}
         </div>
+      )}
+      {entries.length > 0 && target && (
+        <p className="hint" role="status">
+          {drafts.length} {drafts.length === 1 ? 'new item' : 'new items'} for {target.label}
+        </p>
       )}
       {duplicates > 0 && (
         <p className="hint">

@@ -115,9 +115,9 @@ export function organizeNotes(raw: string, lessonTitle: string, chosenChapter = 
   return { ...parsed, items: [...items, ...needsMeaning] };
 }
 
-export function prepareNotes(raw: string, existing: Draft[]) {
+export function prepareNotes(raw: string, existing: Draft[], chosenChapter = '') {
   const fallback = 'New topic';
-  const parsed = organizeNotes(raw, fallback);
+  const parsed = organizeNotes(raw, fallback, chosenChapter);
   const itemKey = importKeyFor(parsed.items);
   const seen = new Set(existing.map(itemKey));
   const groups = new Map<string, Draft[]>();

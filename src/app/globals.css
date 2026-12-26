@@ -949,9 +949,19 @@ footer a {
 }
 .sheet-tools {
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
   margin: 0 24px;
   padding-bottom: 14px;
   background: white;
+}
+.topic-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
 }
 .switch {
   background: #f3f2fa;

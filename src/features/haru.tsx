@@ -102,12 +102,14 @@ function TopicRow({
   toggle,
   start,
   review,
+  add,
 }: {
   topic: Topic;
   open: boolean;
   toggle: () => void;
   start: () => void;
   review: () => void;
+  add: () => void;
 }) {
   const id = useId();
   const [list, setList] = useState(false);
@@ -164,10 +166,20 @@ function TopicRow({
                 List
               </button>
             </div>
-            <button className="quick" onClick={review}>
-              <MoonStar size={17} />
-              Review {Math.min(5, new Set(topic.items.map((i) => clean(i.korean))).size)}
-            </button>
+            <div className="topic-shortcuts">
+              <button className="quick" onClick={review}>
+                <MoonStar size={17} />
+                Review {Math.min(5, new Set(topic.items.map((i) => clean(i.korean))).size)}
+              </button>
+              <button
+                className="quick topic-add"
+                aria-label={'Add to ' + topic.label}
+                onClick={add}
+              >
+                <Plus size={17} />
+                Add notes
+              </button>
+            </div>
           </div>
         )}
         {open && error && (
@@ -273,7 +285,7 @@ export function Haru({ workbook }: { workbook: string }) {
   );
   const topics = useMemo(() => groupTopics(data.items), [data.items]);
   const [expanded, setExpanded] = useState<string | null>(null);
-  const [modal, setModal] = useState<Topic | 'add' | Item[] | null>(null);
+  const [modal, setModal] = useState<Topic | 'add' | Item[] | { addTo: Topic } | null>(null);
   const [added, setAdded] = useState('');
   useEffect(() => {
     void load(workbook);
@@ -373,6 +385,10 @@ export function Haru({ workbook }: { workbook: string }) {
               setModal(topic);
             }}
             review={() => review(topic.items)}
+            add={() => {
+              stopSpeech();
+              setModal({ addTo: topic });
+            }}
           />
         ))}
         <footer>
@@ -389,8 +405,9 @@ export function Haru({ workbook }: { workbook: string }) {
       </main>
       {modal && (
         <Modal close={close}>
-          {modal === 'add' ? (
+          {modal === 'add' || ('addTo' in modal && !Array.isArray(modal)) ? (
             <Notes
+              target={modal !== 'add' ? modal.addTo : undefined}
               onSave={(chapter) => {
                 close();
                 setAdded(chapter);

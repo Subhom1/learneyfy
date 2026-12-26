@@ -124,6 +124,29 @@ test('related headings join existing topics', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Compliment' })).toHaveCount(0);
 });
 
+test('add notes directly to an opened topic', async ({ page }) => {
+  const family = page.getByRole('region', { name: 'Family' });
+  await family.getByRole('button', { name: /^Family/ }).click();
+  await page.setViewportSize({ width: 320, height: 568 });
+  expect(
+    await family.locator('.sheet-tools').evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
+  ).toBe(true);
+  await family.getByRole('button', { name: 'Add to Family' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Add to Family' })).toBeVisible();
+  await dialog.getByRole('textbox', { name: /Paste your/ }).fill('# Weather\n비 — Rain');
+  await expect(dialog.getByText('1 new item for Family')).toBeVisible();
+  await expect(dialog.getByLabel('Topic for 비')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Add to lessons' }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByRole('region', { name: 'Weather' })).toHaveCount(0);
+  await expect(family.getByText('Rain')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Weather' })).toHaveCount(0);
+  await family.getByRole('button', { name: /^Family/ }).click();
+  await expect(family.getByText('Rain')).toBeVisible();
+});
+
 test('long text, touch targets and narrow displays', async ({ page }) => {
   const fits = () =>
     page.evaluate(() =>
