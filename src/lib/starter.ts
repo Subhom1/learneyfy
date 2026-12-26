@@ -77,5 +77,6 @@ export function starter(): Data {
     settings: defaults,
     sessions: [],
     progress: [],
+    lessonCursors: {},
   };
 }

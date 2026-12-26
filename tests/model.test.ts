@@ -39,6 +39,11 @@ describe('note ingestion', () => {
   );
 });
 describe('lesson storage', () => {
+  it('opens older saved notebooks with an empty lesson position', () => {
+    const old = starter();
+    delete (old as Partial<typeof old>).lessonCursors;
+    expect(backupSchema.parse(old).lessonCursors).toEqual({});
+  });
   it('ignores repeated pairs and preserves different meanings and prior notes', () => {
     const base = starter();
     expect(clean(' 안녕하세요! '.normalize('NFD'))).toBe('안녕하세요');

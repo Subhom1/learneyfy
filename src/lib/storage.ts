@@ -51,7 +51,7 @@ export const useStudy = create<Store>((set, get) => ({
         let next: Data | undefined;
         await db.transaction('rw', db.state, async () => {
           const prev = await db.state.get('study');
-          next = backupSchema.parse(updater(prev?.value ?? get().data));
+          next = backupSchema.parse(updater(backupSchema.parse(prev?.value ?? get().data)));
           await db.state.put({ id: 'study', value: next });
         });
         if (next) set({ data: next, error: '' });

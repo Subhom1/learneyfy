@@ -100,6 +100,7 @@ export const backupSchema = z.object({
     }),
   ),
   progress: z.array(progressSchema),
+  lessonCursors: z.record(z.string(), z.string()).default({}),
   sessions: z.array(
     z.object({
       id: z.string(),

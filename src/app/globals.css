@@ -565,6 +565,61 @@ dialog::backdrop {
   background: #21194465;
   backdrop-filter: blur(4px);
 }
+dialog.lesson-dialog {
+  padding: 0;
+  overflow: hidden;
+  height: min(620px, calc(100dvh - 32px));
+  max-height: calc(100dvh - 32px);
+}
+.lesson-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.lesson-header {
+  flex: none;
+  padding: 26px 28px 10px;
+}
+.lesson-header .progress {
+  margin-top: 18px;
+}
+.restart-lesson,
+.return-topic {
+  color: var(--accent);
+  font-size: 14px;
+  min-height: 34px;
+}
+.restart-lesson {
+  display: flex;
+  margin: 4px 0 0 auto;
+  padding: 0 8px;
+}
+.lesson-layout .lesson-study {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 28px;
+}
+.lesson-footer {
+  flex: none;
+  padding: 10px 28px calc(22px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--edge);
+  background: white;
+  box-shadow: 0 -8px 20px #2626410b;
+}
+.lesson-footer .actions {
+  margin-top: 6px;
+}
+.return-topic {
+  padding: 0 4px;
+}
+.lesson-dialog .close {
+  top: 18px;
+  right: 18px;
+  z-index: 1;
+}
 .modal-title {
   display: flex;
   align-items: center;
@@ -1132,6 +1187,24 @@ footer a {
   min-height: 44px;
   border-radius: 13px;
 }
+.section-jump {
+  flex: 0 1 205px;
+  max-width: 100%;
+  min-height: 44px;
+  border: 1.5px solid var(--edge);
+  border-radius: 13px;
+  padding: 0 10px;
+  background: var(--soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.section-jump:focus-visible {
+  outline: 3px solid #9873ff;
+  outline-offset: 2px;
+}
 .sheet {
   margin: 0 24px 24px;
 }
@@ -1483,6 +1556,22 @@ footer a {
   }
 }
 @media (max-width: 590px) {
+  .learn.resume svg {
+    display: none;
+  }
+  .lesson-header {
+    padding: 22px 20px 8px;
+  }
+  .lesson-layout .lesson-study {
+    padding: 14px 20px;
+  }
+  .lesson-footer {
+    padding: 8px 20px calc(16px + env(safe-area-inset-bottom));
+  }
+  .lesson-dialog .close {
+    top: 13px;
+    right: 13px;
+  }
   .banner {
     padding-block: 14px;
     gap: 4px;
@@ -1564,6 +1653,10 @@ html[data-theme='dark'] .theme-switch {
 }
 html[data-theme='dark'] .topic-search {
   background: #242135;
+}
+html[data-theme='dark'] .lesson-footer {
+  background: #242135;
+  box-shadow: 0 -8px 20px #100d1a55;
 }
 html[data-theme='dark'] .banner {
   background-color: #302a54;

@@ -57,7 +57,48 @@ test('browse topics, read a full lesson and finish back at the list', async ({ p
   }
   await lesson.getByRole('button', { name: 'Finish' }).click();
   await expect(lesson).not.toBeVisible();
+  await expect(page.getByRole('button', { name: 'Learn Family' })).toBeVisible();
   await expect(page.getByText('지하철', { exact: true })).toBeVisible();
+});
+
+test('jump between sections in a long topic', async ({ page }) => {
+  const grammar = page.getByRole('region', { name: 'Grammar' });
+  await grammar.getByRole('button', { name: /^Grammar/ }).click();
+  const jump = grammar.getByRole('combobox', { name: 'Jump to section in Grammar' });
+  const subject = jump.locator('option', { hasText: 'Subject Markers' });
+  const subjectIndex = Number(await subject.getAttribute('value'));
+  await jump.selectOption({ label: 'Subject Markers' });
+  await expect(grammar.locator('.tiles .tile').nth(subjectIndex)).toBeInViewport();
+  await grammar.getByRole('button', { name: 'List', exact: true }).click();
+  const object = jump.locator('option', { hasText: 'Object Markers' });
+  const objectIndex = Number(await object.getAttribute('value'));
+  await jump.selectOption({ label: 'Object Markers' });
+  await expect(grammar.locator('.entries .entry').nth(objectIndex)).toBeInViewport();
+});
+
+test('resume a lesson, keep controls visible, and return to its topic', async ({ page }) => {
+  const family = page.getByRole('region', { name: 'Family' });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await family.getByRole('button', { name: 'Learn Family' }).click();
+  const lesson = page.getByRole('dialog');
+  await lesson.getByRole('button', { name: 'Next' }).click();
+  await lesson.getByRole('button', { name: 'Next' }).click();
+  await expect(lesson.locator('.progress')).toContainText('3 / 38');
+  const dialogBox = await lesson.boundingBox();
+  const footerBox = await lesson.locator('.lesson-footer').boundingBox();
+  expect(footerBox!.y + footerBox!.height).toBeLessThanOrEqual(dialogBox!.y + dialogBox!.height + 1);
+  await lesson.getByRole('button', { name: 'Back to topic' }).click();
+  await expect(lesson).not.toBeVisible();
+  await expect(family.getByRole('button', { name: /^Family/ })).toHaveAttribute('aria-expanded', 'true');
+  await expect(family.getByRole('button', { name: 'Continue Family at 3 of 38' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { expanded: true })).toHaveCount(0);
+  await family.getByRole('button', { name: 'Continue Family at 3 of 38' }).click();
+  await expect(lesson.locator('.progress')).toContainText('3 / 38');
+  await lesson.getByRole('button', { name: 'Start over' }).click();
+  await expect(lesson.locator('.progress')).toContainText('1 / 38');
+  await lesson.getByRole('button', { name: 'Back to topic' }).click();
+  await expect(family.getByRole('button', { name: 'Learn Family' })).toBeVisible();
 });
 
 test('find topics and phrases without opening rows automatically', async ({ page }) => {

@@ -31,6 +31,10 @@ import { Notes } from './notes';
 
 type Topic = ReturnType<typeof topicInfo> & { items: Item[] };
 type FoundTopic = { topic: Topic; match?: Item; matchCount: number };
+type OpenModal =
+  | { type: 'add'; topic?: Topic }
+  | { type: 'learn'; topic: Topic; startIndex: number }
+  | { type: 'review'; cards: Item[] };
 
 function ThemeSwitch() {
   function toggleTheme() {
@@ -87,6 +91,25 @@ function itemMatches(item: Item, term: string) {
   return clean(english).includes(term);
 }
 
+function sectionTargets(topic: Topic) {
+  const seen = new Set<string>();
+  return topic.items.flatMap((item, index) => {
+    const label =
+      topic.label === 'Grammar'
+        ? /^\d+\.\d+\.\s+/.test(item.english)
+          ? item.english.replace(/^\d+\.\d+\.\s+/, '')
+          : ''
+        : item.section?.split('\n')[0]?.replace(/:$/, '').trim() ?? '';
+    if (!label || seen.has(label)) return [];
+    seen.add(label);
+    return [{ label, index }];
+  });
+}
+
+function resumeIndex(topic: Topic, cursors: Record<string, string>) {
+  return Math.max(0, topic.items.findIndex((item) => item.id === cursors[topic.chapter]));
+}
+
 function Entry({ item, onError }: { item: Item; onError: (message: string) => void }) {
   return (
     <>
@@ -114,6 +137,7 @@ function TopicRow({
   add,
   match,
   matchCount = 0,
+  resumeAt = 0,
 }: {
   topic: Topic;
   open: boolean;
@@ -123,9 +147,11 @@ function TopicRow({
   add: () => void;
   match?: Item;
   matchCount?: number;
+  resumeAt?: number;
 }) {
   const id = useId();
   const [list, setList] = useState(false);
+  const sections = sectionTargets(topic);
   function chooseList(value: boolean) {
     stopSpeech();
     setError('');
@@ -133,6 +159,13 @@ function TopicRow({
     findTopic(topic.chapter)?.scrollIntoView({ block: 'start' });
   }
   const [error, setError] = useState('');
+  function jumpTo(index: number) {
+    const row = findTopic(topic.chapter);
+    const target = row?.querySelectorAll<HTMLElement>(list ? '.entries .entry' : '.tiles .tile')[index];
+    if (!row || !target) return;
+    const headHeight = row.querySelector('.topic-head')?.getBoundingClientRect().height ?? 0;
+    window.scrollTo(0, window.scrollY + target.getBoundingClientRect().top - headHeight - 16);
+  }
   return (
     <section
       className={'topic' + (open ? ' expanded' : '')}
@@ -168,9 +201,17 @@ function TopicRow({
               <ChevronDown className="chevron" size={23} strokeWidth={2.6} />
             </button>
           </h2>
-          <button className="learn raised" aria-label={'Learn ' + topic.label} onClick={start}>
+          <button
+            className={'learn raised' + (resumeAt ? ' resume' : '')}
+            aria-label={
+              resumeAt
+                ? `Continue ${topic.label} at ${resumeAt + 1} of ${topic.items.length}`
+                : 'Learn ' + topic.label
+            }
+            onClick={start}
+          >
             <Play size={16} fill="currentColor" strokeWidth={3} />
-            Learn
+            {resumeAt ? 'Continue' : 'Learn'}
           </button>
         </div>
         {open && (
@@ -185,6 +226,24 @@ function TopicRow({
                 List
               </button>
             </div>
+            {sections.length > 1 && (
+              <select
+                className="section-jump"
+                aria-label={'Jump to section in ' + topic.label}
+                defaultValue=""
+                onChange={(event) => {
+                  if (event.target.value) jumpTo(Number(event.target.value));
+                  event.target.value = '';
+                }}
+              >
+                <option value="">Jump to section…</option>
+                {sections.map(({ label, index }) => (
+                  <option value={index} key={index}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            )}
             <div className="topic-shortcuts">
               <button className="quick" onClick={review}>
                 <MoonStar size={17} />
@@ -221,7 +280,15 @@ function TopicRow({
   );
 }
 
-function Modal({ children, close }: { children: ReactNode; close: () => void }) {
+function Modal({
+  children,
+  close,
+  className,
+}: {
+  children: ReactNode;
+  close: () => void;
+  className?: string;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current!;
@@ -232,7 +299,7 @@ function Modal({ children, close }: { children: ReactNode; close: () => void }) 
     };
   }, []);
   return (
-    <dialog ref={ref} aria-labelledby="modal-heading" onCancel={close}>
+    <dialog ref={ref} className={className} aria-labelledby="modal-heading" onCancel={close}>
       <button className="icon-button close" aria-label="Close" onClick={close}>
         <X />
       </button>
@@ -241,52 +308,88 @@ function Modal({ children, close }: { children: ReactNode; close: () => void }) 
   );
 }
 
-function Learn({ topic, close }: { topic: Topic; close: () => void }) {
-  const [index, setIndex] = useState(0);
+function Learn({
+  topic,
+  startIndex,
+  close,
+  backToTopic,
+  onPosition,
+}: {
+  topic: Topic;
+  startIndex: number;
+  close: () => void;
+  backToTopic: () => void;
+  onPosition: (index: number | null) => void;
+}) {
+  const [index, setIndex] = useState(startIndex);
   const [error, setError] = useState('');
+  const studyRef = useRef<HTMLDivElement>(null);
   const item = topic.items[index];
   const last = index === topic.items.length - 1;
   function move(to: number) {
     stopSpeech();
     setError('');
     setIndex(to);
+    studyRef.current?.scrollTo(0, 0);
+    onPosition(to || null);
   }
   return (
-    <>
-      <h2 className="modal-title" id="modal-heading">
-        <TopicArt name={topic.label} />
-        {topic.label}
-      </h2>
-      <div className="progress">
-        <progress max={topic.items.length} value={index + 1} aria-label="Lesson progress" />
-        {index + 1} / {topic.items.length}
+    <div className="lesson-layout">
+      <div className="lesson-header">
+        <h2 className="modal-title" id="modal-heading">
+          <TopicArt name={topic.label} />
+          {topic.label}
+        </h2>
+        <div className="progress">
+          <progress max={topic.items.length} value={index + 1} aria-label="Lesson progress" />
+          {index + 1} / {topic.items.length}
+        </div>
+        {index > 0 && (
+          <button className="restart-lesson" onClick={() => move(0)}>
+            Start over
+          </button>
+        )}
       </div>
-      <div className="study" aria-live="polite" aria-atomic="true">
+      <div ref={studyRef} className="study lesson-study" aria-live="polite" aria-atomic="true">
         <Entry item={item} onError={setError} />
         {error && <p className="notice">{error}</p>}
       </div>
-      <div className="actions">
-        <button
-          className="back"
-          onClick={() => move(index - 1)}
-          disabled={!index}
-          aria-label="Previous"
-        >
-          <ArrowLeft />
+      <div className="lesson-footer">
+        <button className="return-topic" onClick={backToTopic}>
+          <ArrowLeft size={17} />
+          Back to topic
         </button>
-        <button className="primary raised" onClick={() => (last ? close() : move(index + 1))}>
-          {last ? (
-            <>
-              Finish <Check />
-            </>
-          ) : (
-            <>
-              Next <ArrowRight />
-            </>
-          )}
-        </button>
+        <div className="actions">
+          <button
+            className="back"
+            onClick={() => move(index - 1)}
+            disabled={!index}
+            aria-label="Previous"
+          >
+            <ArrowLeft />
+          </button>
+          <button
+            className="primary raised"
+            onClick={() => {
+              if (last) {
+                onPosition(null);
+                close();
+              } else move(index + 1);
+            }}
+          >
+            {last ? (
+              <>
+                Finish <Check />
+              </>
+            ) : (
+              <>
+                Next <ArrowRight />
+              </>
+            )}
+          </button>
+        </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -297,7 +400,7 @@ function findTopic(chapter: string) {
 }
 
 export function Haru({ workbook }: { workbook: string }) {
-  const { data: saved, load, ready, error } = useStudy();
+  const { data: saved, load, save, ready, error } = useStudy();
   const data = useMemo(
     () => (ready ? saved : withWorkbook(saved, workbook)),
     [ready, saved, workbook],
@@ -318,7 +421,7 @@ export function Haru({ workbook }: { workbook: string }) {
     });
   }, [topics, query]);
   const [expanded, setExpanded] = useState<string | null>(null);
-  const [modal, setModal] = useState<Topic | 'add' | Item[] | { addTo: Topic } | null>(null);
+  const [modal, setModal] = useState<OpenModal | null>(null);
   const [added, setAdded] = useState('');
   useEffect(() => {
     void load(workbook);
@@ -337,9 +440,18 @@ export function Haru({ workbook }: { workbook: string }) {
     return () => clearTimeout(timer);
   }, [added]);
   const close = () => setModal(null);
+  function remember(topic: Topic, index: number | null) {
+    const itemId = index === null ? null : topic.items[index]?.id;
+    void save((current) => {
+      const lessonCursors = { ...current.lessonCursors };
+      if (itemId) lessonCursors[topic.chapter] = itemId;
+      else delete lessonCursors[topic.chapter];
+      return { ...current, lessonCursors };
+    });
+  }
   function review(items: Item[]) {
     stopSpeech();
-    setModal(reviewCards(items, data.progress, Date.now()));
+    setModal({ type: 'review', cards: reviewCards(items, data.progress, Date.now()) });
   }
   return (
     <>
@@ -355,7 +467,7 @@ export function Haru({ workbook }: { workbook: string }) {
             className="primary raised add"
             onClick={() => {
               stopSpeech();
-              setModal('add');
+              setModal({ type: 'add' });
             }}
             disabled={!ready}
           >
@@ -448,6 +560,7 @@ export function Haru({ workbook }: { workbook: string }) {
               topic={topic}
               match={match}
               matchCount={matchCount}
+              resumeAt={resumeIndex(topic, data.lessonCursors)}
               open={expanded === topic.chapter}
               toggle={() => {
                 stopSpeech();
@@ -462,12 +575,16 @@ export function Haru({ workbook }: { workbook: string }) {
               }}
               start={() => {
                 stopSpeech();
-                setModal(topic);
+                setModal({
+                  type: 'learn',
+                  topic,
+                  startIndex: resumeIndex(topic, data.lessonCursors),
+                });
               }}
               review={() => review(topic.items)}
               add={() => {
                 stopSpeech();
-                setModal({ addTo: topic });
+                setModal({ type: 'add', topic });
               }}
             />
           ))}
@@ -485,19 +602,34 @@ export function Haru({ workbook }: { workbook: string }) {
         )}
       </main>
       {modal && (
-        <Modal close={close}>
-          {modal === 'add' || ('addTo' in modal && !Array.isArray(modal)) ? (
+        <Modal close={close} className={modal.type === 'learn' ? 'lesson-dialog' : undefined}>
+          {modal.type === 'add' ? (
             <Notes
-              target={modal !== 'add' ? modal.addTo : undefined}
+              target={modal.topic}
               onSave={(chapter) => {
                 close();
                 setAdded(chapter);
               }}
             />
-          ) : Array.isArray(modal) ? (
-            <Review cards={modal} close={close} />
+          ) : modal.type === 'review' ? (
+            <Review cards={modal.cards} close={close} />
           ) : (
-            <Learn topic={modal} close={close} />
+            <Learn
+              topic={modal.topic}
+              startIndex={modal.startIndex}
+              close={close}
+              onPosition={(index) => remember(modal.topic, index)}
+              backToTopic={() => {
+                const chapter = modal.topic.chapter;
+                close();
+                setExpanded(chapter);
+                requestAnimationFrame(() => {
+                  const row = findTopic(chapter);
+                  row?.scrollIntoView({ block: 'start' });
+                  row?.querySelector<HTMLButtonElement>('.toggle')?.focus({ preventScroll: true });
+                });
+              }}
+            />
           )}
         </Modal>
       )}
