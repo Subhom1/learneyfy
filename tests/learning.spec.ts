@@ -5,6 +5,26 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Add notes' })).toBeEnabled();
 });
 
+test('switches between light and dark across lessons, dialogs, and reloads', async ({ page }) => {
+  const darkButton = page.getByRole('button', { name: 'Dark mode' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await darkButton.click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('button', { name: 'Light mode' })).toBeVisible();
+  await page.getByRole('button', { name: /^Family/ }).click();
+  await page.getByRole('button', { name: 'Learn Family' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+    'rgb(36, 33, 53)',
+  );
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('button', { name: 'Light mode' })).toBeVisible();
+  await page.getByRole('button', { name: 'Light mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
 test('browse topics, read a full lesson and finish back at the list', async ({ page }) => {
   const family = page.getByRole('button', { name: /^Family/ });
   await expect(page.getByRole('button', { expanded: true })).toHaveCount(0);

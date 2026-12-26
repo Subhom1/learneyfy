@@ -13,6 +13,7 @@ import {
   LayoutGrid,
   List,
   MoonStar,
+  Sun,
   X,
 } from 'lucide-react';
 import { clean, itemKey, type Item } from '@/lib/model';
@@ -28,6 +29,27 @@ import { Flag, TopicArt } from './art';
 import { Notes } from './notes';
 
 type Topic = ReturnType<typeof topicInfo> & { items: Item[] };
+
+function ThemeSwitch() {
+  function toggleTheme() {
+    const next = document.documentElement.dataset.theme !== 'dark';
+    document.documentElement.dataset.theme = next ? 'dark' : 'light';
+    try {
+      localStorage.setItem('haru-theme', next ? 'dark' : 'light');
+    } catch {
+      // The switch still works when browser storage is unavailable.
+    }
+  }
+
+  return (
+    <button type="button" className="theme-switch" onClick={toggleTheme}>
+      <MoonStar className="theme-moon" size={19} aria-hidden="true" />
+      <Sun className="theme-sun" size={19} aria-hidden="true" />
+      <span className="theme-dark-label">Dark mode</span>
+      <span className="theme-light-label">Light mode</span>
+    </button>
+  );
+}
 
 function groupTopics(items: Item[]) {
   const topics = new Map<string, Topic>();
@@ -283,6 +305,7 @@ export function Haru({ workbook }: { workbook: string }) {
             <Flag />
             <span>Korean</span>
           </div>
+          <ThemeSwitch />
           <button
             className="primary raised add"
             onClick={() => {

@@ -1,10 +1,20 @@
 :root {
+  color-scheme: light;
   --ink: #262641;
   --secondary: #72728c;
   --accent: #7045eb;
   --soft: #f1edff;
   --edge: #e8e7f0;
   --shadow: #562ac9;
+}
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #f3efff;
+  --secondary: #bab4d0;
+  --accent: #b69aff;
+  --soft: #352c53;
+  --edge: #403a57;
+  --shadow: #503b83;
 }
 * {
   box-sizing: border-box;
@@ -112,6 +122,27 @@ header {
   width: 1.5px;
   background: var(--edge);
   margin-left: 14px;
+}
+.theme-switch {
+  min-width: 77px;
+  min-height: 44px;
+  padding: 0 11px;
+  border: 1.5px solid var(--edge);
+  border-radius: 14px;
+  background: #f5f3fc;
+  color: #5f45a5;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.theme-sun,
+.theme-light-label,
+html[data-theme='dark'] .theme-moon,
+html[data-theme='dark'] .theme-dark-label {
+  display: none;
+}
+html[data-theme='dark'] .theme-sun,
+html[data-theme='dark'] .theme-light-label {
+  display: inline;
 }
 .flag {
   width: 32px;
@@ -657,6 +688,19 @@ summary {
   main {
     padding-top: 18px;
   }
+  .theme-switch {
+    min-width: 44px;
+    width: 44px;
+    padding: 0;
+  }
+  .theme-switch span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .header-inner {
     min-height: 68px;
     gap: 12px;
@@ -825,6 +869,11 @@ summary {
   }
   .language {
     display: none;
+  }
+  .theme-switch {
+    min-width: 40px;
+    width: 40px;
+    padding: 0;
   }
   .banner {
     background-size: auto 106px;
@@ -1335,4 +1384,192 @@ footer a {
   .expanded .topic-head {
     position: static;
   }
+}
+
+html[data-theme='dark'] body {
+  background: #171523;
+}
+html[data-theme='dark'] header,
+html[data-theme='dark'] .topic,
+html[data-theme='dark'] .expanded .topic-head,
+html[data-theme='dark'] .sheet-tools,
+html[data-theme='dark'] dialog {
+  background: #242135;
+}
+html[data-theme='dark'] .language,
+html[data-theme='dark'] .meaning,
+html[data-theme='dark'] .instructions,
+html[data-theme='dark'] .tiles .section-title {
+  color: #d3cee4;
+}
+html[data-theme='dark'] .theme-switch {
+  background: #352c53;
+  color: #e0d2ff;
+}
+html[data-theme='dark'] .banner {
+  background-color: #302a54;
+}
+html[data-theme='dark'] .banner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #302a54 20%, #302a54ed 55%, #302a54a8);
+}
+html[data-theme='dark'] .banner > * {
+  position: relative;
+}
+html[data-theme='dark'] h1 {
+  color: #f2eaff;
+}
+html[data-theme='dark'] .banner p {
+  color: #d7c8fc;
+}
+html[data-theme='dark'] .banner svg,
+html[data-theme='dark'] .banner b {
+  color: #c5acff;
+}
+html[data-theme='dark'] .topic {
+  box-shadow: 0 3px #100f1a;
+}
+html[data-theme='dark'] .expanded {
+  border-color: #8062bf;
+  box-shadow: 0 3px #42345f;
+}
+html[data-theme='dark'] .topic-title [lang],
+html[data-theme='dark'] .chevron {
+  color: #ada5c8;
+}
+html[data-theme='dark'] .learn,
+html[data-theme='dark'] .audio,
+html[data-theme='dark'] .back,
+html[data-theme='dark'] .sheet-tools .quick {
+  color: #d0baff;
+  background: var(--soft);
+  --shadow: #251b3e;
+}
+html[data-theme='dark'] .expanded .learn,
+html[data-theme='dark'] .primary {
+  background: #8055e9;
+  color: #fff;
+  --shadow: #51339a;
+}
+html[data-theme='dark'] .audio {
+  border-color: #242135;
+}
+html[data-theme='dark'] .entries .entry + .entry {
+  border-color: var(--edge);
+}
+html[data-theme='dark'] .section-title {
+  color: #d2bdff;
+  background: #33294f;
+}
+html[data-theme='dark'] .lesson-note,
+html[data-theme='dark'] .tip {
+  color: #f1d39c;
+  background: #40321f;
+}
+html[data-theme='dark'] .notice,
+html[data-theme='dark'] .hint {
+  color: #f2b782;
+}
+html[data-theme='dark'] .topic .notice {
+  background: #3a2a27;
+}
+html[data-theme='dark'] .roman {
+  color: #c7acff;
+}
+html[data-theme='dark'] .toast {
+  background: #e1d5ff;
+  color: #251b3b;
+}
+html[data-theme='dark'] dialog {
+  box-shadow: 0 18px 70px #080710b3;
+}
+html[data-theme='dark'] dialog::backdrop {
+  background: #080611bb;
+}
+html[data-theme='dark'] input,
+html[data-theme='dark'] textarea {
+  background: #1b1929;
+  color: var(--ink);
+}
+html[data-theme='dark'] input::placeholder,
+html[data-theme='dark'] textarea::placeholder {
+  color: #a9a2c2;
+}
+html[data-theme='dark'] .switch {
+  background: #1b192a;
+  color: #c6bfd9;
+}
+html[data-theme='dark'] .switch button[aria-pressed='true'] {
+  background: #41365f;
+  color: #eadfff;
+  box-shadow: 0 1px 5px #0f0c1a;
+}
+html[data-theme='dark'] .bedtime {
+  background: #413665;
+  color: #f3eaff;
+  box-shadow: 0 2px 0 #211938;
+}
+html[data-theme='dark'] .tile {
+  background: #2b263e;
+  border-color: #4a3e68;
+  box-shadow: 0 2px 0 #161320;
+}
+html[data-theme='dark'] .siblings {
+  background: #302a45;
+}
+html[data-theme='dark'] .siblings p,
+html[data-theme='dark'] .review,
+html[data-theme='dark'] .siblings thead td {
+  color: #c2bad7;
+}
+html[data-theme='dark'] .siblings table {
+  background: #242135;
+  border-color: #504665;
+}
+html[data-theme='dark'] .siblings tr > * + *,
+html[data-theme='dark'] .siblings tbody tr > * {
+  border-color: #504665;
+}
+html[data-theme='dark'] .siblings thead th:nth-child(2) {
+  background: #263a5a;
+  color: #b8d7ff;
+}
+html[data-theme='dark'] .siblings thead th:nth-child(3) {
+  background: #573b4a;
+  color: #ffd1d5;
+}
+html[data-theme='dark'] .again {
+  background: #594325;
+  color: #ffe2ab;
+  --shadow: #302411;
+}
+html[data-theme='dark'] footer a {
+  color: #bdb1df;
+}
+@media (hover: hover) {
+  html[data-theme='dark'] .theme-switch:hover,
+  html[data-theme='dark'] .tile:hover,
+  html[data-theme='dark'] .sibling:hover,
+  html[data-theme='dark'] .quick:hover,
+  html[data-theme='dark'] .bedtime:hover,
+  html[data-theme='dark'] .switch button:hover,
+  html[data-theme='dark'] .audio:hover,
+  html[data-theme='dark'] .close:hover,
+  html[data-theme='dark'] .learn:hover,
+  html[data-theme='dark'] .back:hover:enabled {
+    background: #4b3b70;
+    color: #f3eaff;
+    border-color: #8c70c7;
+  }
+  html[data-theme='dark'] .primary:enabled:hover,
+  html[data-theme='dark'] .expanded .learn:hover {
+    background: #936af2;
+    color: #fff;
+  }
+}
+html[data-theme='dark'] .tile:active,
+html[data-theme='dark'] .sibling:active {
+  background: #503d79;
 }
