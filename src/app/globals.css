@@ -204,6 +204,79 @@ h1 {
   font-weight: 900;
   font-size: 20px;
 }
+.browse-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+.browse-head h2 {
+  font-size: 25px;
+  line-height: 1.15;
+  letter-spacing: -0.5px;
+}
+.browse-head p {
+  color: var(--secondary);
+  font-size: 14px;
+  margin-top: 3px;
+}
+.topic-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(360px, 100%);
+  min-height: 50px;
+  padding: 0 14px;
+  border: 2px solid var(--edge);
+  border-radius: 15px;
+  background: white;
+  color: var(--accent);
+}
+.topic-search:focus-within {
+  border-color: #9873ff;
+  box-shadow: 0 0 0 3px #9873ff33;
+}
+.topic-search input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0;
+  outline: 0;
+  border: 0;
+  background: transparent;
+}
+.topic-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.topic-search input::placeholder {
+  color: var(--secondary);
+}
+.topic-search button {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: var(--secondary);
+}
+.topic-search button:hover {
+  background: var(--soft);
+  color: var(--accent);
+}
+.search-count {
+  color: var(--secondary);
+  font-size: 14px;
+  margin: 0 0 12px;
+}
+.topics-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.topics-grid .topic {
+  min-width: 0;
+  margin-bottom: 0;
+}
 .topic {
   scroll-margin-top: 16px;
   border: 2px solid var(--edge);
@@ -281,6 +354,24 @@ h1 {
   font-weight: 700;
   letter-spacing: 0;
 }
+.topic-match {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topic-title .topic-match [lang] {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  margin: 0;
+  vertical-align: baseline;
+}
 .chevron {
   margin-left: auto;
   color: #7c7c97;
@@ -300,6 +391,49 @@ h1 {
   color: var(--accent);
   --shadow: #dfd6ff;
   border-radius: 13px;
+}
+@media (min-width: 700px) {
+  .topics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .topics-grid .topic.expanded {
+    grid-column: 1 / -1;
+  }
+  .topics-grid .topic:not(.expanded) .row {
+    --gap: 13px;
+    --learn: 82px;
+  }
+  .topics-grid .topic:not(.expanded) .toggle {
+    min-height: 78px;
+    padding-block: 10px;
+    gap: 11px;
+  }
+  .topics-grid .topic:not(.expanded) .topic-art {
+    width: 48px;
+    height: 48px;
+    border-radius: 13px;
+  }
+  .topics-grid .topic:not(.expanded) .topic-title {
+    margin-right: calc(var(--learn) + 7px);
+    font-size: 18px;
+    min-width: 0;
+  }
+  .topics-grid .topic:not(.expanded) .topic-title small {
+    font-size: 13px;
+  }
+  .topics-grid .topic:not(.expanded) .topic-title [lang] {
+    font-size: 13px;
+  }
+  .topics-grid .topic:not(.expanded) .learn {
+    height: 36px;
+    top: calc(50% - 19px);
+    right: calc(var(--gap) + 28px);
+    font-size: 14px;
+    padding: 0;
+  }
+  .topics-grid .topic:not(.expanded) .chevron {
+    width: 19px;
+  }
 }
 .entries {
   margin-inline: 24px;
@@ -685,6 +819,18 @@ summary {
   }
 }
 @media (max-width: 590px) {
+  .browse-head {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .browse-head h2 {
+    font-size: 22px;
+  }
+  .topic-search {
+    width: 100%;
+  }
   main {
     padding-top: 18px;
   }
@@ -1416,6 +1562,9 @@ html[data-theme='dark'] .theme-switch {
   background: #352c53;
   color: #e0d2ff;
 }
+html[data-theme='dark'] .topic-search {
+  background: #242135;
+}
 html[data-theme='dark'] .banner {
   background-color: #302a54;
 }
@@ -1502,6 +1651,9 @@ html[data-theme='dark'] input,
 html[data-theme='dark'] textarea {
   background: #1b1929;
   color: var(--ink);
+}
+html[data-theme='dark'] .topic-search input {
+  background: transparent;
 }
 html[data-theme='dark'] input::placeholder,
 html[data-theme='dark'] textarea::placeholder {

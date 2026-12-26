@@ -60,6 +60,38 @@ test('browse topics, read a full lesson and finish back at the list', async ({ p
   await expect(page.getByText('지하철', { exact: true })).toBeVisible();
 });
 
+test('find topics and phrases without opening rows automatically', async ({ page }) => {
+  const search = page.getByRole('searchbox', { name: 'Find a topic or phrase' });
+  await expect(page.getByRole('button', { expanded: true })).toHaveCount(0);
+  await search.fill('bus');
+  await expect(page.getByRole('region', { name: 'Transportation' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Greetings' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Work' })).toHaveCount(0);
+  await expect(page.locator('.topic-match').first()).toContainText('Bus');
+  await expect(page.getByRole('button', { expanded: true })).toHaveCount(0);
+  await search.fill('가족');
+  await expect(page.getByRole('region', { name: 'Family' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Transportation' })).toHaveCount(0);
+  await search.fill('Eom-ma');
+  await expect(page.getByRole('region', { name: 'Family' })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(page.locator('.topics-grid .topic')).toHaveCount(18);
+  await expect(page.getByRole('button', { expanded: true })).toHaveCount(0);
+  await page.setViewportSize({ width: 768, height: 900 });
+  const grid = page.locator('.topics-grid');
+  const [first, second] = await Promise.all([
+    grid.locator('.topic').nth(0).boundingBox(),
+    grid.locator('.topic').nth(1).boundingBox(),
+  ]);
+  expect(first!.y).toBe(second!.y);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const [mobileFirst, mobileSecond] = await Promise.all([
+    grid.locator('.topic').nth(0).boundingBox(),
+    grid.locator('.topic').nth(1).boundingBox(),
+  ]);
+  expect(mobileSecond!.y).toBeGreaterThan(mobileFirst!.y);
+});
+
 test('paste, categorize, correct and persist across reloads', async ({ page }) => {
   const add = page.getByRole('button', { name: 'Add notes' });
   await add.click();

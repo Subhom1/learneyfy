@@ -13,6 +13,7 @@ import {
   LayoutGrid,
   List,
   MoonStar,
+  Search,
   Sun,
   X,
 } from 'lucide-react';
@@ -29,6 +30,7 @@ import { Flag, TopicArt } from './art';
 import { Notes } from './notes';
 
 type Topic = ReturnType<typeof topicInfo> & { items: Item[] };
+type FoundTopic = { topic: Topic; match?: Item; matchCount: number };
 
 function ThemeSwitch() {
   function toggleTheme() {
@@ -78,6 +80,13 @@ function count(items: Item[]) {
   return items.length + ' ' + noun + (items.length === 1 ? '' : 's');
 }
 
+function itemMatches(item: Item, term: string) {
+  if ([item.korean, pronunciation(item)].some((value) => clean(value).includes(term))) return true;
+  const english = meaning(item);
+  if (/^[a-z]{1,3}$/.test(term)) return english.toLowerCase().split(/[^a-z]+/).includes(term);
+  return clean(english).includes(term);
+}
+
 function Entry({ item, onError }: { item: Item; onError: (message: string) => void }) {
   return (
     <>
@@ -103,6 +112,8 @@ function TopicRow({
   start,
   review,
   add,
+  match,
+  matchCount = 0,
 }: {
   topic: Topic;
   open: boolean;
@@ -110,6 +121,8 @@ function TopicRow({
   start: () => void;
   review: () => void;
   add: () => void;
+  match?: Item;
+  matchCount?: number;
 }) {
   const id = useId();
   const [list, setList] = useState(false);
@@ -145,6 +158,12 @@ function TopicRow({
                   {topic.label} {topic.korean && <span lang="ko">{topic.korean}</span>}
                 </span>
                 <small>{count(topic.items)}</small>
+                {match && (
+                  <span className="topic-match">
+                    <span lang="ko">{match.korean}</span> · {meaning(match)}
+                    {matchCount > 1 && ` +${matchCount - 1}`}
+                  </span>
+                )}
               </span>
               <ChevronDown className="chevron" size={23} strokeWidth={2.6} />
             </button>
@@ -284,6 +303,20 @@ export function Haru({ workbook }: { workbook: string }) {
     [ready, saved, workbook],
   );
   const topics = useMemo(() => groupTopics(data.items), [data.items]);
+  const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  const found = useMemo<FoundTopic[]>(() => {
+    const term = clean(query);
+    if (!term) return topics.map((topic) => ({ topic, match: undefined, matchCount: 0 }));
+    return topics.flatMap<FoundTopic>((topic) => {
+      if (clean([topic.label, topic.korean].join(' ')).includes(term))
+        return [{ topic, match: undefined, matchCount: 0 }];
+      const matches = topic.items.filter((item) => itemMatches(item, term));
+      return matches.length
+        ? [{ topic, match: matches[0], matchCount: matches.length }]
+        : [];
+    });
+  }, [topics, query]);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [modal, setModal] = useState<Topic | 'add' | Item[] | { addTo: Topic } | null>(null);
   const [added, setAdded] = useState('');
@@ -361,36 +394,84 @@ export function Haru({ workbook }: { workbook: string }) {
             {error}
           </p>
         )}
+        {topics.length > 0 && (
+          <div className="browse-head">
+            <div>
+              <h2>Explore topics</h2>
+              <p>Open a topic for its cheat sheet.</p>
+            </div>
+            <div className="topic-search">
+              <Search size={20} aria-hidden="true" />
+              <input
+                ref={searchRef}
+                type="search"
+                aria-label="Find a topic or phrase"
+                placeholder="Find a topic or phrase"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setExpanded(null);
+                  stopSpeech();
+                }}
+              />
+              {query && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => {
+                    setQuery('');
+                    setExpanded(null);
+                    searchRef.current?.focus();
+                  }}
+                >
+                  <X size={17} />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        {query.trim() && (
+          <p className="search-count" role="status">
+            {found.length} {found.length === 1 ? 'topic' : 'topics'} found
+          </p>
+        )}
         {topics.length === 0 && (
           <p className="empty">Add your class notes to create your first topic.</p>
         )}
-        {topics.map((topic) => (
-          <TopicRow
-            key={topic.chapter}
-            topic={topic}
-            open={expanded === topic.chapter}
-            toggle={() => {
-              stopSpeech();
-              const opening = expanded !== topic.chapter;
-              setExpanded(opening ? topic.chapter : null);
-              requestAnimationFrame(() => {
-                const el = findTopic(topic.chapter);
-                if (!el) return;
-                const top = el.getBoundingClientRect().top;
-                if (top < 0 || opening) el.scrollIntoView({ block: 'start' });
-              });
-            }}
-            start={() => {
-              stopSpeech();
-              setModal(topic);
-            }}
-            review={() => review(topic.items)}
-            add={() => {
-              stopSpeech();
-              setModal({ addTo: topic });
-            }}
-          />
-        ))}
+        {topics.length > 0 && found.length === 0 && (
+          <p className="empty">No matching topics. Try another word or Korean phrase.</p>
+        )}
+        <div className="topics-grid">
+          {found.map(({ topic, match, matchCount }) => (
+            <TopicRow
+              key={topic.chapter}
+              topic={topic}
+              match={match}
+              matchCount={matchCount}
+              open={expanded === topic.chapter}
+              toggle={() => {
+                stopSpeech();
+                const opening = expanded !== topic.chapter;
+                setExpanded(opening ? topic.chapter : null);
+                requestAnimationFrame(() => {
+                  const el = findTopic(topic.chapter);
+                  if (!el) return;
+                  const top = el.getBoundingClientRect().top;
+                  if (top < 0 || opening) el.scrollIntoView({ block: 'start' });
+                });
+              }}
+              start={() => {
+                stopSpeech();
+                setModal(topic);
+              }}
+              review={() => review(topic.items)}
+              add={() => {
+                stopSpeech();
+                setModal({ addTo: topic });
+              }}
+            />
+          ))}
+        </div>
         <footer>
           <a href="/credits.html" target="_blank" rel="noreferrer">
             Audio &amp; illustration credits
