@@ -2,8 +2,19 @@ import { picture } from '@/lib/pictures';
 import type { Item } from '@/lib/model';
 
 export function Picture({ item, label }: { item: Item; label: string }) {
+  const number = label === 'Numbers & age' ? item.english.match(/^(\d+),/)?.[1] : undefined;
+  if (number) {
+    return (
+      <svg className="picture" viewBox="0 0 48 48" aria-hidden="true">
+        <rect x="3" y="3" width="42" height="42" rx="12" fill="#e9ddff" />
+        <text x="24" y="33" textAnchor="middle" fill="#6942c6" fontWeight="900" fontSize="25">
+          {number}
+        </text>
+      </svg>
+    );
+  }
   const day = '월화수목금토일'.indexOf(item.korean[0]);
-  if (day >= 0 && item.korean.slice(1) === '요일') {
+  if (day >= 0 && item.korean.slice(1).startsWith('요일')) {
     return (
       <svg className="picture" viewBox="0 0 48 48" aria-hidden="true">
         <rect x="3" y="6" width="42" height="39" rx="8" fill="#e9ecf6" />

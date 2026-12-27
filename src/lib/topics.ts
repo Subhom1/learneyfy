@@ -78,7 +78,7 @@ const topics: [string, string, string, RegExp, ...string[]][] = [
     'Days of the week and time',
     'Days & time',
     '시간',
-    /요일|시계|\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|time|yesterday|tomorrow|week|month|year|hour|minute|morning|evening)\b/i,
+    /요일|주말|시계|\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|time|yesterday|tomorrow|week|weekend|month|year|hour|minute|morning|evening)\b/i,
     'Time',
     'Days of the week',
     'Days',
@@ -91,17 +91,18 @@ const topics: [string, string, string, RegExp, ...string[]][] = [
   ],
   [
     'Shopping and appearance',
-    'Shopping',
+    'Shopping & clothes',
     '쇼핑',
     /쇼핑|\b(shop\w*|store|price|cheap|expensive|money|buy|sell|cash)\b/i,
+    'Shopping',
     'Shopping, clothes and appearance',
   ],
-  ['Cooking and making things', 'Cooking', '요리', /요리|\b(cook\w*|fry|boil|bake|recipe)\b/i],
+  ['Cooking and making things', 'Cooking & making', '요리', /요리|\b(cook\w*|fry|boil|bake|recipe)\b/i, 'Cooking'],
   [
     'Festivals and special occasions',
     'Celebrations',
     '명절',
-    /생일|\b(birthday|anniversary|holiday|celebration|festival)\b/i,
+    /생일|새해|보신각|\b(birthday|anniversary|holiday|celebration|festival|new year|new year's eve)\b/i,
   ],
   [
     'Communication and phone calls',
@@ -151,10 +152,12 @@ const topics: [string, string, string, RegExp, ...string[]][] = [
     '색',
   ],
   [
-    'Numbers',
-    'Numbers',
+    'Numbers and age',
+    'Numbers & age',
     '숫자',
-    /숫자|\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand)\b|^\d+$/i,
+    /숫자|나이|몇 살|\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|age)\b|^\d+$/i,
+    'Numbers',
+    'Age',
   ],
   [
     'School',
@@ -204,6 +207,10 @@ export function topicInfo(name: string) {
 }
 
 export function inferTopic(korean: string, english: string) {
+  if (/새해|보신각|new year's eve|new year/i.test(korean + ' ' + english))
+    return 'Festivals and special occasions';
+  if (/나이|몇 살|\b(?:how old|years? old)\b/i.test(korean + ' ' + english))
+    return 'Numbers and age';
   return topics.find(([, , , match]) => match.test(english) || match.test(korean))?.[0];
 }
 

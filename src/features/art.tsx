@@ -9,6 +9,7 @@ import {
   CircleHelp,
   BriefcaseBusiness,
   CalendarDays,
+  Hash,
   CloudSun,
   GraduationCap,
   MoonStar,
@@ -172,7 +173,7 @@ const colors: Record<string, string> = {
   Feelings: '#ffe1e8',
 };
 const symbols: Record<string, LucideIcon> = {
-  Cooking: CookingPot,
+  'Cooking & making': CookingPot,
   Celebrations: PartyPopper,
   Communication: MessagesSquare,
   'Names & places': MapPin,
@@ -184,7 +185,8 @@ const symbols: Record<string, LucideIcon> = {
   School: GraduationCap,
   Work: BriefcaseBusiness,
   Space: MoonStar,
-  Shopping: ShoppingBag,
+  'Shopping & clothes': ShoppingBag,
+  'Numbers & age': Hash,
   Nature: Trees,
   'Days & time': CalendarDays,
 };

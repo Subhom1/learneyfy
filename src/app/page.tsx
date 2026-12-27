@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { Haru } from '@/features/haru';
+import { lessonAdditions } from '@/lib/lesson-additions';
 
 async function localLessons() {
   // Vercel builds do not receive the ignored local workbook file. Supply it
@@ -23,5 +24,5 @@ async function localLessons() {
 }
 
 export default async function Page() {
-  return <Haru workbook={await localLessons()} />;
+  return <Haru workbook={[await localLessons(), lessonAdditions].filter(Boolean).join('\n')} />;
 }

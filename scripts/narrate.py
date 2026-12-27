@@ -11,7 +11,7 @@ from supertonic import TTS
 
 texts = json.load(sys.stdin)
 recordings = json.loads(Path("src/lib/recordings.json").read_text())
-output = Path("class-audio.json")
+output = Path(sys.argv[1] if len(sys.argv) > 1 else "class-audio.json")
 previous = json.loads(output.read_text()) if output.exists() else {}
 engine = TTS(model="supertonic-3", intra_op_num_threads=3)
 styles = {key: engine.get_voice_style(voice_name=key) for key in ("M3", "F1")}

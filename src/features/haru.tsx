@@ -1,12 +1,11 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
   Check,
-  ChevronDown,
   Layers,
   Play,
   Plus,
@@ -98,8 +97,9 @@ function sectionTargets(topic: Topic) {
       topic.label === 'Grammar'
         ? /^\d+\.\d+\.\s+/.test(item.english)
           ? item.english.replace(/^\d+\.\d+\.\s+/, '')
-          : ''
-        : item.section?.split('\n')[0]?.replace(/:$/, '').trim() ?? '';
+          : !item.chapterPosition ? 'My notes' : ''
+        : item.section?.split('\n')[0]?.replace(/:$/, '').trim() ||
+          (!item.chapterPosition ? 'My notes' : '');
     if (!label || seen.has(label)) return [];
     seen.add(label);
     return [{ label, index }];
@@ -128,155 +128,135 @@ function Entry({ item, onError }: { item: Item; onError: (message: string) => vo
   );
 }
 
-function TopicRow({
+function TopicCard({
   topic,
   open,
-  toggle,
   start,
-  review,
-  add,
   match,
   matchCount = 0,
   resumeAt = 0,
 }: {
   topic: Topic;
-  open: boolean;
-  toggle: () => void;
+  open: () => void;
   start: () => void;
-  review: () => void;
-  add: () => void;
   match?: Item;
   matchCount?: number;
   resumeAt?: number;
 }) {
-  const id = useId();
+  return (
+    <section className="topic-card" data-topic={topic.chapter.toLowerCase()}>
+      <button className="topic-card-open" onClick={open} aria-label={'Open ' + topic.label}>
+        <TopicArt name={topic.label} />
+        <span className="topic-card-copy">
+          <strong>{topic.label}</strong>
+          <small>{topic.korean} · {count(topic.items)}</small>
+          {match && (
+            <span className="topic-match">
+              <span lang="ko">{match.korean}</span> · {meaning(match)}
+              {matchCount > 1 && ` +${matchCount - 1}`}
+            </span>
+          )}
+        </span>
+        <ArrowRight size={19} aria-hidden="true" />
+      </button>
+      <button className={'card-learn' + (resumeAt ? ' resume' : '')} onClick={start}>
+        <Play size={15} fill="currentColor" />
+        {resumeAt ? 'Continue' : 'Learn'}
+      </button>
+    </section>
+  );
+}
+
+function TopicView({
+  topic,
+  back,
+  start,
+  review,
+  add,
+  resumeAt,
+  initialLast,
+  initialItemId,
+}: {
+  topic: Topic;
+  back: () => void;
+  start: () => void;
+  review: () => void;
+  add: () => void;
+  resumeAt: number;
+  initialLast: boolean;
+  initialItemId?: string;
+}) {
+  const targets = sectionTargets(topic);
+  const sections = targets.length && targets[0].index === 0
+    ? targets
+    : [{ label: 'Getting started', index: 0 }, ...targets];
+  const [sectionIndex, setSectionIndex] = useState(() => {
+    if (initialLast) return sections.length - 1;
+    const itemIndex = topic.items.findIndex((item) => item.id === initialItemId);
+    return itemIndex < 0 ? 0 : Math.max(0, sections.findLastIndex((section) => section.index <= itemIndex));
+  });
   const [list, setList] = useState(false);
-  const sections = sectionTargets(topic);
-  function chooseList(value: boolean) {
+  const [error, setError] = useState('');
+  const selected = Math.min(sectionIndex, sections.length - 1);
+  const begin = sections[selected].index;
+  const end = sections[selected + 1]?.index ?? topic.items.length;
+  const items = topic.items.slice(begin, end);
+  function select(index: number) {
     stopSpeech();
     setError('');
-    setList(value);
-    findTopic(topic.chapter)?.scrollIntoView({ block: 'start' });
-  }
-  const [error, setError] = useState('');
-  function jumpTo(index: number) {
-    const row = findTopic(topic.chapter);
-    const target = row?.querySelectorAll<HTMLElement>(list ? '.entries .entry' : '.tiles .tile')[index];
-    if (!row || !target) return;
-    const headHeight = row.querySelector('.topic-head')?.getBoundingClientRect().height ?? 0;
-    window.scrollTo(0, window.scrollY + target.getBoundingClientRect().top - headHeight - 16);
+    setSectionIndex(index);
+    document.querySelector('.topic-detail')?.scrollIntoView({ block: 'start' });
   }
   return (
-    <section
-      className={'topic' + (open ? ' expanded' : '')}
-      aria-label={topic.label}
-      data-topic={topic.chapter.toLowerCase()}
-    >
-      <div className="topic-head">
-        <div className="row">
-          <h2>
-            <button
-              className="toggle"
-              aria-expanded={open}
-              aria-controls={id}
-              onClick={() => {
-                setError('');
-                setList(false);
-                toggle();
-              }}
-            >
-              <TopicArt name={topic.label} />
-              <span className="topic-title">
-                <span>
-                  {topic.label} {topic.korean && <span lang="ko">{topic.korean}</span>}
-                </span>
-                <small>{count(topic.items)}</small>
-                {match && (
-                  <span className="topic-match">
-                    <span lang="ko">{match.korean}</span> · {meaning(match)}
-                    {matchCount > 1 && ` +${matchCount - 1}`}
-                  </span>
-                )}
-              </span>
-              <ChevronDown className="chevron" size={23} strokeWidth={2.6} />
-            </button>
-          </h2>
-          <button
-            className={'learn raised' + (resumeAt ? ' resume' : '')}
-            aria-label={
-              resumeAt
-                ? `Continue ${topic.label} at ${resumeAt + 1} of ${topic.items.length}`
-                : 'Learn ' + topic.label
-            }
-            onClick={start}
-          >
-            <Play size={16} fill="currentColor" strokeWidth={3} />
-            {resumeAt ? 'Continue' : 'Learn'}
-          </button>
+    <div className="topic-detail" data-topic={topic.chapter.toLowerCase()}>
+      <button className="detail-back" onClick={back}><ArrowLeft size={18} /> All topics</button>
+      <div className="detail-intro">
+        <TopicArt name={topic.label} />
+        <div><h1>{topic.label}</h1><p>{topic.korean} · {count(topic.items)}</p></div>
+      </div>
+      <div className="detail-actions">
+        <button className="primary raised" onClick={start}><Play size={16} fill="currentColor" />{resumeAt ? 'Continue learning' : 'Start learning'}</button>
+        <button className="quick" onClick={review}><MoonStar size={17} /> Review</button>
+        <button className="quick" onClick={add}><Plus size={17} /> Add notes</button>
+      </div>
+      <div className="detail-section-head">
+        <div><h2>Explore the lesson</h2><p>Choose a section for a quick look.</p></div>
+        <div className="switch">
+          <button aria-pressed={!list} onClick={() => { stopSpeech(); setList(false); }}><LayoutGrid size={17} /> Chart</button>
+          <button aria-pressed={list} onClick={() => { stopSpeech(); setList(true); }}><List size={17} /> List</button>
         </div>
-        {open && (
-          <div className="sheet-tools">
-            <div className="switch">
-              <button aria-pressed={!list} onClick={() => chooseList(false)}>
-                <LayoutGrid size={17} />
-                Cheat sheet
-              </button>
-              <button aria-pressed={list} onClick={() => chooseList(true)}>
-                <List size={17} />
-                List
-              </button>
-            </div>
-            {sections.length > 1 && (
-              <select
-                className="section-jump"
-                aria-label={'Jump to section in ' + topic.label}
-                defaultValue=""
-                onChange={(event) => {
-                  if (event.target.value) jumpTo(Number(event.target.value));
-                  event.target.value = '';
-                }}
-              >
-                <option value="">Jump to section…</option>
-                {sections.map(({ label, index }) => (
-                  <option value={index} key={index}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            )}
-            <div className="topic-shortcuts">
-              <button className="quick" onClick={review}>
-                <MoonStar size={17} />
-                Review {Math.min(5, new Set(topic.items.map((i) => clean(i.korean))).size)}
-              </button>
-              <button
-                className="quick topic-add"
-                aria-label={'Add to ' + topic.label}
-                onClick={add}
-              >
-                <Plus size={17} />
-                Add notes
-              </button>
-            </div>
-          </div>
-        )}
-        {open && error && (
-          <p role="status" className="notice">
-            {error}
-          </p>
+      </div>
+      {sections.length > 1 && (
+        <div className="section-tabs" role="tablist" aria-label={'Sections in ' + topic.label}>
+          {sections.map((section, index) => (
+            <button
+              key={section.index}
+              role="tab"
+              aria-selected={selected === index}
+              onClick={() => select(index)}
+            >
+              <span>{section.label}</span><small>{(sections[index + 1]?.index ?? topic.items.length) - section.index}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="section-panel" role="tabpanel">
+        <div className="panel-heading"><h3>{sections[selected].label}</h3><span>{items.length} {items.length === 1 ? 'item' : 'items'}</span></div>
+        {error && <p role="status" className="notice">{error}</p>}
+        {list ? (
+          <div className="entries">{items.map((item) => <Entry key={item.id} item={item} onError={setError} />)}</div>
+        ) : (
+          <CheatSheet items={items} label={topic.label} onError={setError} />
         )}
       </div>
-      <div id={id} hidden={!open}>
-        {open && !list && <CheatSheet items={topic.items} label={topic.label} onError={setError} />}
-        {open && list && (
-          <div className="entries">
-            {topic.items.map((item) => (
-              <Entry key={item.id} item={item} onError={setError} />
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
+      {sections.length > 1 && (
+        <div className="section-pager">
+          <button disabled={selected === 0} onClick={() => select(selected - 1)}><ArrowLeft size={16} /> Previous section</button>
+          <span>{selected + 1} / {sections.length}</span>
+          <button disabled={selected === sections.length - 1} onClick={() => select(selected + 1)}>Next section <ArrowRight size={16} /></button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -420,7 +400,10 @@ export function Haru({ workbook }: { workbook: string }) {
         : [];
     });
   }, [topics, query]);
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [selectedChapter, setSelectedChapter] = useState<string | null>(null);
+  const [focusNotes, setFocusNotes] = useState(false);
+  const [focusItemId, setFocusItemId] = useState<string>();
+  const selectedTopic = topics.find((topic) => topic.chapter === selectedChapter);
   const [modal, setModal] = useState<OpenModal | null>(null);
   const [added, setAdded] = useState('');
   useEffect(() => {
@@ -433,9 +416,7 @@ export function Haru({ workbook }: { workbook: string }) {
   }, [load, workbook]);
   useEffect(() => {
     if (!added) return;
-    const row = findTopic(added);
-    row?.scrollIntoView({ block: 'start' });
-    row?.querySelector('button')?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
     const timer = setTimeout(() => setAdded(''), 2700);
     return () => clearTimeout(timer);
   }, [added]);
@@ -477,7 +458,7 @@ export function Haru({ workbook }: { workbook: string }) {
         </div>
       </header>
       <main className="wrap">
-        <div className="banner">
+        {!selectedTopic && <div className="banner">
           <h1>My lessons</h1>
           <p>
             <span>
@@ -500,95 +481,61 @@ export function Haru({ workbook }: { workbook: string }) {
               Bedtime review
             </button>
           )}
-        </div>
+        </div>}
         {error && (
           <p role="alert" className="notice">
             {error}
           </p>
         )}
-        {topics.length > 0 && (
-          <div className="browse-head">
-            <div>
-              <h2>Explore topics</h2>
-              <p>Open a topic for its cheat sheet.</p>
+        {selectedTopic ? (
+          <TopicView
+            key={selectedTopic.chapter + ':' + selectedTopic.items.length + ':' + focusNotes + ':' + focusItemId}
+            topic={selectedTopic}
+            initialLast={focusNotes}
+            initialItemId={focusItemId}
+            back={() => { stopSpeech(); setSelectedChapter(null); setFocusNotes(false); setFocusItemId(undefined); window.scrollTo({ top: 0 }); }}
+            resumeAt={resumeIndex(selectedTopic, data.lessonCursors)}
+            start={() => { stopSpeech(); setModal({ type: 'learn', topic: selectedTopic, startIndex: resumeIndex(selectedTopic, data.lessonCursors) }); }}
+            review={() => review(selectedTopic.items)}
+            add={() => { stopSpeech(); setModal({ type: 'add', topic: selectedTopic }); }}
+          />
+        ) : (
+          <>
+            {topics.length > 0 && (
+              <div className="browse-head">
+                <div><h2>Explore topics</h2><p>Pick a topic, then choose a section.</p></div>
+                <div className="topic-search">
+                  <Search size={20} aria-hidden="true" />
+                  <input
+                    ref={searchRef}
+                    type="search"
+                    aria-label="Find a topic or phrase"
+                    placeholder="Find a topic or phrase"
+                    value={query}
+                    onChange={(event) => { setQuery(event.target.value); stopSpeech(); }}
+                  />
+                  {query && <button type="button" aria-label="Clear search" onClick={() => { setQuery(''); searchRef.current?.focus(); }}><X size={17} /></button>}
+                </div>
+              </div>
+            )}
+            {query.trim() && <p className="search-count" role="status">{found.length} {found.length === 1 ? 'topic' : 'topics'} found</p>}
+            {topics.length === 0 && <p className="empty">Add your class notes to create your first topic.</p>}
+            {topics.length > 0 && found.length === 0 && <p className="empty">No matching topics. Try another word or Korean phrase.</p>}
+            <div className="topics-grid">
+              {found.map(({ topic, match, matchCount }) => (
+                <TopicCard
+                  key={topic.chapter}
+                  topic={topic}
+                  match={match}
+                  matchCount={matchCount}
+                  resumeAt={resumeIndex(topic, data.lessonCursors)}
+                  open={() => { stopSpeech(); setFocusNotes(false); setFocusItemId(match?.id); setSelectedChapter(topic.chapter); window.scrollTo({ top: 0 }); }}
+                  start={() => { stopSpeech(); setModal({ type: 'learn', topic, startIndex: resumeIndex(topic, data.lessonCursors) }); }}
+                />
+              ))}
             </div>
-            <div className="topic-search">
-              <Search size={20} aria-hidden="true" />
-              <input
-                ref={searchRef}
-                type="search"
-                aria-label="Find a topic or phrase"
-                placeholder="Find a topic or phrase"
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setExpanded(null);
-                  stopSpeech();
-                }}
-              />
-              {query && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => {
-                    setQuery('');
-                    setExpanded(null);
-                    searchRef.current?.focus();
-                  }}
-                >
-                  <X size={17} />
-                </button>
-              )}
-            </div>
-          </div>
+          </>
         )}
-        {query.trim() && (
-          <p className="search-count" role="status">
-            {found.length} {found.length === 1 ? 'topic' : 'topics'} found
-          </p>
-        )}
-        {topics.length === 0 && (
-          <p className="empty">Add your class notes to create your first topic.</p>
-        )}
-        {topics.length > 0 && found.length === 0 && (
-          <p className="empty">No matching topics. Try another word or Korean phrase.</p>
-        )}
-        <div className="topics-grid">
-          {found.map(({ topic, match, matchCount }) => (
-            <TopicRow
-              key={topic.chapter}
-              topic={topic}
-              match={match}
-              matchCount={matchCount}
-              resumeAt={resumeIndex(topic, data.lessonCursors)}
-              open={expanded === topic.chapter}
-              toggle={() => {
-                stopSpeech();
-                const opening = expanded !== topic.chapter;
-                setExpanded(opening ? topic.chapter : null);
-                requestAnimationFrame(() => {
-                  const el = findTopic(topic.chapter);
-                  if (!el) return;
-                  const top = el.getBoundingClientRect().top;
-                  if (top < 0 || opening) el.scrollIntoView({ block: 'start' });
-                });
-              }}
-              start={() => {
-                stopSpeech();
-                setModal({
-                  type: 'learn',
-                  topic,
-                  startIndex: resumeIndex(topic, data.lessonCursors),
-                });
-              }}
-              review={() => review(topic.items)}
-              add={() => {
-                stopSpeech();
-                setModal({ type: 'add', topic });
-              }}
-            />
-          ))}
-        </div>
         <footer>
           <a href="/credits.html" target="_blank" rel="noreferrer">
             Audio &amp; illustration credits
@@ -608,6 +555,9 @@ export function Haru({ workbook }: { workbook: string }) {
               target={modal.topic}
               onSave={(chapter) => {
                 close();
+                setFocusNotes(true);
+                setFocusItemId(undefined);
+                setSelectedChapter(chapter);
                 setAdded(chapter);
               }}
             />
@@ -622,11 +572,11 @@ export function Haru({ workbook }: { workbook: string }) {
               backToTopic={() => {
                 const chapter = modal.topic.chapter;
                 close();
-                setExpanded(chapter);
+                setSelectedChapter(chapter);
                 requestAnimationFrame(() => {
                   const row = findTopic(chapter);
                   row?.scrollIntoView({ block: 'start' });
-                  row?.querySelector<HTMLButtonElement>('.toggle')?.focus({ preventScroll: true });
+                  row?.querySelector<HTMLButtonElement>('.detail-back')?.focus({ preventScroll: true });
                 });
               }}
             />

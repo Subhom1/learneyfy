@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { backupSchema } from '@/lib/model';
 import { starter } from '@/lib/starter';
 import { readWorkbook, withWorkbook } from '@/lib/workbook';
-import { pronunciation } from '@/lib/topics';
+import { inferTopic, pronunciation, topicInfo } from '@/lib/topics';
 import { prepareNotes } from '@/lib/intake';
 import { importNotes } from '@/lib/storage';
+import { lessonAdditions } from '@/lib/lesson-additions';
+import lessonAudio from '@/lib/lesson-audio.json';
 
 const short = `1. First (첫째)
 Vocabulary
@@ -19,6 +21,35 @@ Water, please.
 Note: Keep this reminder.`;
 
 describe('numbered class lessons', () => {
+  it('places every new class entry into the intended topic', () => {
+    const items = readWorkbook(lessonAdditions);
+    expect(items).toHaveLength(85);
+    expect(Object.entries(Object.groupBy(items, (item) => item.chapter)).map(([chapter, entries]) => [chapter, entries?.length ?? 0])).toEqual([
+      ['Days of the week and time', 43],
+      ['Festivals and special occasions', 5],
+      ['Numbers and age', 37],
+    ]);
+    for (const day of ['월', '화', '수', '목', '금', '토', '일']) {
+      expect(items.some((item) => item.korean.startsWith(day + '요일에 어땠어요?'))).toBe(true);
+      expect(items.some((item) => item.korean.startsWith(day + '요일에 뭐 해요?'))).toBe(true);
+      expect(items.some((item) => item.korean.startsWith('저는 ' + day + '요일을 좋아해요.'))).toBe(true);
+    }
+    expect(items.filter((item) => /^\d+,/.test(item.english))).toHaveLength(30);
+    expect(items.find((item) => item.korean === '저는 스물 살입니다.')?.explanation).toContain('스무 살');
+    expect(items.some((item) => item.korean === '친구야, 주말에 뭐 해?')).toBe(true);
+    expect(items.some((item) => item.korean === '안녕, 친구야. 주말에 뭐 해?')).toBe(true);
+    expect(items.some((item) => item.korean === '보신각에서 종을 칩니다.')).toBe(true);
+    expect(items.filter((item) => !Object.hasOwn(lessonAudio, item.korean))).toEqual([]);
+  });
+
+  it('categorizes later notes about age, weekends, and New Year correctly', () => {
+    expect(inferTopic('몇 살이에요?', 'How old are you?')).toBe('Numbers and age');
+    expect(inferTopic('주말에 뭐 해요?', 'What do you do on the weekend?')).toBe('Days of the week and time');
+    expect(inferTopic('새해 전날', "New Year's Eve")).toBe('Festivals and special occasions');
+    expect(topicInfo('Shopping').label).toBe('Shopping & clothes');
+    expect(topicInfo('Cooking').label).toBe('Cooking & making');
+  });
+
   it('keeps repeated examples in each lesson with the supplied guide and note', () => {
     const items = readWorkbook(short);
     expect(items.map((i) => i.chapter)).toEqual(['First', 'Second', 'Second']);

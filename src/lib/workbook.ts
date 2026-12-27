@@ -57,6 +57,7 @@ export function readWorkbook(raw: string): Draft[] {
       korean = fields[0];
       if (fields.length === 3) romanization = fields[1];
       english = fields.at(-1)!;
+      type = korean.endsWith('?') ? 'question' : /[.!]$/.test(korean) ? 'sentence' : 'vocabulary';
     } else {
       type = grammar ? 'grammar' : korean.endsWith('?') ? 'question' : 'sentence';
       if (!next.includes(' + ')) romanization = lines[++i];
