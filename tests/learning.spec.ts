@@ -23,6 +23,10 @@ test('opens focused topic sections with every new lesson area', async ({ page })
   await expect(page.getByRole('tab')).toHaveCount(5);
   await page.getByRole('tab').filter({ hasText: "Asking someone's age" }).click();
   await expect(page.getByRole('tabpanel')).toContainText('저는 스무 살입니다.');
+  await page.getByRole('button', { name: 'All topics' }).click();
+  await page.getByRole('button', { name: 'Open Grammar' }).click();
+  await page.getByRole('tab', { name: 'Pronouns 5' }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('그녀는');
 });
 
 test('search, learn, resume and add notes inside a topic', async ({ page }) => {

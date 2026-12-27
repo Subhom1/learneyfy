@@ -59,18 +59,32 @@ function ThemeSwitch() {
 function groupTopics(items: Item[]) {
   const topics = new Map<string, Topic>();
   const workbookPairs = new Set<string>();
+  // Keep the tutor's chapter order even when a general language section is
+  // displayed with grammar instead of with its source lesson.
   for (const item of items) {
     const info = topicInfo(item.chapter);
+    const id = info.chapter.toLowerCase();
+    if (!topics.has(id)) topics.set(id, { ...info, items: [] });
+  }
+  let inTransportPronouns = false;
+  for (const item of items) {
+    if (item.chapter === 'Transportation and travel' && item.section)
+      inTransportPronouns = item.section === 'Pronouns';
+    else if (item.chapter !== 'Transportation and travel') inTransportPronouns = false;
+    const displayChapter =
+      item.chapter === 'Transportation and travel' && inTransportPronouns
+        ? 'Korean grammar'
+        : item.chapter;
+    const info = topicInfo(displayChapter);
     const id = info.chapter.toLowerCase();
     // Keep earlier manual imports in storage, but don't show the same pair
     // again below the numbered lesson when it was already imported.
     const key = id + '|' + itemKey(item);
     if (item.chapterPosition) workbookPairs.add(key);
     else if (workbookPairs.has(key)) continue;
-    if (!topics.has(id)) topics.set(id, { ...info, items: [] });
     topics.get(id)!.items.push(item);
   }
-  return [...topics.values()];
+  return [...topics.values()].filter((topic) => topic.items.length);
 }
 
 function count(items: Item[]) {
@@ -95,7 +109,9 @@ function sectionTargets(topic: Topic) {
   return topic.items.flatMap((item, index) => {
     const label =
       topic.label === 'Grammar'
-        ? /^\d+\.\d+\.\s+/.test(item.english)
+        ? item.section === 'Pronouns'
+          ? 'Pronouns'
+          : /^\d+\.\d+\.\s+/.test(item.english)
           ? item.english.replace(/^\d+\.\d+\.\s+/, '')
           : !item.chapterPosition ? 'My notes' : ''
         : item.section?.split('\n')[0]?.replace(/:$/, '').trim() ||
