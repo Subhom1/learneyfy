@@ -20,7 +20,8 @@ test('opens focused topic sections with every new lesson area', async ({ page })
   await expect(page.getByRole('tabpanel')).toContainText('보신각에서 종을 칩니다.');
   await page.getByRole('button', { name: 'All topics' }).click();
   await page.getByRole('button', { name: 'Open Numbers & age' }).click();
-  await expect(page.getByRole('tab')).toHaveCount(5);
+  await expect(page.getByRole('tab')).toHaveCount(4);
+  await expect(page.getByRole('tab', { name: /Speaking practice: age/ })).toHaveCount(0);
   await page.getByRole('tab').filter({ hasText: "Asking someone's age" }).click();
   await expect(page.getByRole('tabpanel')).toContainText('저는 스무 살입니다.');
   await page.getByRole('button', { name: 'All topics' }).click();
@@ -43,7 +44,7 @@ test('search, learn, resume and add notes inside a topic', async ({ page }) => {
   await detail.getByRole('button', { name: 'Start learning' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Next' }).click();
-  await expect(dialog.locator('.progress')).toContainText('2 / 38');
+  await expect(dialog.locator('.progress')).toContainText('2 / 37');
   await dialog.getByRole('button', { name: 'Back to topic' }).click();
   await expect(detail.getByRole('button', { name: 'Continue learning' })).toBeVisible();
   await detail.getByRole('button', { name: 'Add notes' }).click();
@@ -68,7 +69,7 @@ test('mobile and tablet cards stay within the viewport', async ({ page }) => {
     expect(width < 700 ? second!.y > first!.y : second!.y === first!.y).toBe(true);
   }
   await page.getByRole('button', { name: 'Open Numbers & age' }).click();
-  await expect(page.getByRole('tab')).toHaveCount(5);
+  await expect(page.getByRole('tab')).toHaveCount(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)).toBe(false);
 });
 

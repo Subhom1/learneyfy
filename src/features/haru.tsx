@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { clean, itemKey, type Item } from '@/lib/model';
+import { compactTopicItems } from '@/lib/compact';
 import { useStudy } from '@/lib/storage';
 import { withWorkbook } from '@/lib/workbook';
 import { loadNarration, stopSpeech } from '@/lib/speech';
@@ -84,7 +85,9 @@ function groupTopics(items: Item[]) {
     else if (workbookPairs.has(key)) continue;
     topics.get(id)!.items.push(item);
   }
-  return [...topics.values()].filter((topic) => topic.items.length);
+  return [...topics.values()]
+    .filter((topic) => topic.items.length)
+    .map((topic) => ({ ...topic, items: compactTopicItems(topic.items) }));
 }
 
 function count(items: Item[]) {
@@ -484,7 +487,7 @@ export function Haru({ workbook }: { workbook: string }) {
             <b>·</b>
             <span>
               <BookOpen size={19} />
-              {topics.reduce((total, topic) => total + topic.items.length, 0)} words &amp; phrases
+              {topics.reduce((total, topic) => total + topic.items.length, 0)} study cards
             </span>
           </p>
           {topics.length > 0 && (

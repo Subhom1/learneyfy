@@ -35,6 +35,8 @@ For a Vercel build, set the project environment variable `HARU_WORKBOOK_BASE64` 
 
 Choose a compact topic card to open its lesson. Section tabs show one part at a time; switch between the illustrated **Chart** and **List**. Tap any tile to hear it. The Family table compares what male and female speakers call older siblings. A recording demonstrates pronunciation and may be read by any narrator.
 
+When a phrase appears again in a later practice or grammar section, Haru shows one study card for it. Useful grammar details move onto that card. The original workbook text stays intact in the saved class note.
+
 Choose **Bedtime review** for five cards from across the notebook or **Review** inside a topic for up to five from that topic. Try the Korean before revealing the answer. **Again** gives one extra attempt at the end and prioritizes the item next session. **Got it** schedules it for 1, 3, 7, then 14 days. Short decks reuse upcoming cards when there is nothing new or due. The schedule stays in this browser.
 
 ## Pronunciation and illustrations
